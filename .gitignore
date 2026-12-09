@@ -4,3 +4,4 @@ secrets/
 .venv/
 __pycache__/
 data/
+.tmp/
