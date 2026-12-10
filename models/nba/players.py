@@ -85,8 +85,32 @@ def fit_ratings(g: pd.DataFrame, p: pd.DataFrame, lam: float = 30.0, halflife_da
     return pd.concat(out, ignore_index=True)
 
 
-def expected_minutes(g: pd.DataFrame, p: pd.DataFrame, halflife_games: float = 4.0) -> pd.DataFrame:
-    """Point-in-time expected minutes per (game_id, team, pid): EWMA over the team's earlier games this season."""
+def roster_prior(p: pd.DataFrame) -> dict[tuple[int, int], pd.Series]:
+    """Start-of-season rotation guess per (team, season): last season's minutes per game of the players whose
+    most recent appearance before the season started was for that team (point-in-time; rookies and players who
+    moved in the off-season are unknown until they play)."""
+    out = {}
+    starts = p.groupby("season").date.min()
+    for s, d0 in starts.items():
+        before = p[p.date < d0]
+        if before.empty:
+            continue
+        last = before.sort_values("date").groupby("pid").tail(1).set_index("pid").team
+        prev = before[before.season == s - 1]
+        mpg = prev.groupby("pid")["min"].agg(["mean", "size"])
+        mpg = mpg[mpg["size"] >= 5]["mean"]
+        df = pd.DataFrame({"team": last.reindex(mpg.index), "mpg": mpg}).dropna()
+        for team, t in df.groupby("team"):
+            out[(int(team), int(s))] = t.mpg * 240.0 / t.mpg.sum()
+    return out
+
+
+def expected_minutes(g: pd.DataFrame, p: pd.DataFrame, halflife_games: float = 4.0, prior_k: float = 3.0) -> pd.DataFrame:
+    """Point-in-time expected minutes per (game_id, team, pid).
+
+    EWMA over the team's earlier games this season, blended with the start-of-season roster prior with weight
+    prior_k / (prior_k + games played so far), then rescaled to 240 team minutes."""
+    priors = roster_prior(p) if prior_k > 0 else {}
     rows = []
     gl = pd.concat([g[["game_id", "date", "season", "home_id"]].rename(columns={"home_id": "team"}),
                     g[["game_id", "date", "season", "away_id"]].rename(columns={"away_id": "team"})])
@@ -102,6 +126,18 @@ def expected_minutes(g: pd.DataFrame, p: pd.DataFrame, halflife_games: float = 4
         ew = ew.where(appeared)
         tot = ew.sum(axis=1).replace(0, np.nan)
         ew = ew.mul(240.0 / tot, axis=0)
+        prior = priors.get((int(team), int(season)))
+        if prior is not None:
+            cols = ew.columns.union(prior.index)
+            ew = ew.reindex(columns=cols)
+            n = np.arange(len(ew), dtype=float)
+            a = prior_k / (prior_k + n)
+            has = ew.notna().any(axis=1).values
+            a = np.where(has, a, 1.0)
+            pr = prior.reindex(cols).fillna(0.0).values
+            comb = a[:, None] * pr[None, :] + (1 - a)[:, None] * ew.fillna(0.0).values
+            ew = pd.DataFrame(comb, index=ew.index, columns=cols)
+            ew = ew.mul(240.0 / ew.sum(axis=1).replace(0, np.nan), axis=0)
         s = ew.stack().rename("exp_min").reset_index()
         s["team"] = team
         rows.append(s[s.exp_min > 0.5])

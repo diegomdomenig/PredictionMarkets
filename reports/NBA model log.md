@@ -49,6 +49,8 @@ Kalshi's own accuracy on the 2025-26 games: log loss 0.5856 at T-24 h, 0.5765 at
 | P2 | B2 + box-score profiles: per-player rates over the last 40 games, weighted by expected minutes | 0.6021 | | |
 | **V2** | **B2 + P1 + P2** | **0.5998** | **+0.0112 [+0.003, +0.020]**; at T-24 h **+0.0024 [−0.006, +0.011]** (a tie) | |
 | V2-24h | V2, with every feature cut off at D−2 for teams on a back-to-back (leak-free day-before prediction) | | T-24 h: +0.0025 [−0.006, +0.011] | |
+| V3 | V2 + start-of-season roster prior (last season's minutes, by each player's last team) + context: travel, time-zone shift, altitude, trailing home-court strength, 2020 bubble | 0.5957 | | season openers were the weak spot (0.74 log loss in 2024-25) |
+| V3-24h | V3 with the day-before cut-off | | T-24 h, 2025-26: +0.0028 [−0.006, +0.010]; **2026-27 holdout: +0.0197 [+0.003, +0.035]** | see "Holdout" below |
 | Oracle | V2 with perfect knowledge of who plays (expected minutes of players who actually played) | 0.5955 | T-2 h: +0.0090 [+0.001, +0.018] | upper bound for injury information |
 
 B2 coefficients: a home back-to-back costs −0.22 log-odds and an away back-to-back +0.29 (for the home team),
@@ -79,6 +81,36 @@ about 5-7 percentage points of win probability.
    inflated the line-move slope (0.45 vs 0.20 in back-to-back games).
 6. **Perfect availability information** (who plays) is worth about 0.004 tune log loss. Injury reports can
    capture part of that.
+
+## Other things tried (tune season, 2024-25)
+
+- **Learner:** gradient boosting (LightGBM) is worse than the logistic layer (0.6005-0.6035 vs 0.5957), and
+  weighting recent seasons more changes log loss by at most 0.0003. The signal looks close to linear in these
+  features.
+- **P(plays) × minutes when playing, without injury reports:** 0.5971, slightly worse than recent minutes
+  (0.5957). It is built to work with injury reports; that test is pending the download.
+- **Injury reports, how often listed players actually play** (training seasons): Out 0.5%, Doubtful 4%,
+  Questionable 49%, Probable 88%, Available 75%. An unlisted player who missed the team's last game plays 45%
+  of the time.
+
+## Holdout: 2026-27, day-before model (looked at once, 2026-12-10)
+
+Rules fixed before looking: model V3-24h, Kalshi at T-24 h, 4¢ edge as the primary trading threshold.
+
+| Measure | 2025-26 (validation) | 2026-27 (holdout, 341 games) |
+|---|---|---|
+| Log loss, model minus Kalshi | +0.0028 [−0.006, +0.010] | +0.0197 [+0.003, +0.035] |
+| Price move to T-30 min: share of the gap that closes | 0.20 [0.15, 0.26] | **0.23 [0.15, 0.30]** |
+| Buy at the ask, 4¢ edge, hold to settlement | +6.7% [−4.3, +17.2] (357 bets) | **−14.4% [−32.3, +3.4]** (96 bets) |
+
+- **The price-move signal replicates; the trading result does not.** Kalshi's price reliably moves toward the
+  model, but holding to settlement loses in the holdout. The likely reading: the model shares information that
+  other traders bring in later, but the price at tip-off is still better than the model.
+- **The holdout gap is concentrated in October 2026:** the model trails Kalshi by 0.045 over 88 games, against
+  being 0.022 *better* in October 2025. Most likely off-season roster moves, which the start-of-season prior
+  (last team played for) misses. November 2026 is +0.008, similar to November 2025 (+0.015).
+- **Verdict:** no taker edge from the day-before model. Capturing the price move would need cheap execution
+  (maker orders; round-trip taker fees exceed the move). That can only be tested live.
 
 ## Next
 

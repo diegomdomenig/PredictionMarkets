@@ -14,8 +14,10 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
+from models.nba import availability, injuries
 from models.nba.asof import lag_back_to_back
 from models.nba.box import box_rates, team_box
+from models.nba.context import context
 from models.nba.data import NBA, TRAIN_END, TUNE, VALID, games, kalshi_prices
 from models.nba.elo import run_elo
 from models.nba.evaluate import bet_sim, logloss, paired_diff, score_table
@@ -40,6 +42,10 @@ def design_matrix(e: pd.DataFrame, use: list[str]) -> pd.DataFrame:
         X = X.drop(columns=["elo_diff", "playoff"])
     if "rapm" in use:
         X["str_diff"] = e.str_diff
+    if "ctx" in use:
+        for c in ["travel_h", "travel_a", "tzshift_h", "tzshift_a", "altitude", "bubble", "hca_trail"]:
+            X[c] = e[c]
+        X["hca_trail"] = X.hca_trail.fillna(0.2)
     if "box" in use:
         for c in [c for c in e.columns if c.startswith("bx_")]:  # home-minus-away differences only
             X[c] = e[c] / 10
@@ -53,18 +59,26 @@ def fit_predict(e: pd.DataFrame, use: list[str], C: float = 1.0) -> np.ndarray:
     return lr.predict_proba(X)[:, 1]
 
 
-def build(lam: float, hl: float) -> dict[str, pd.DataFrame]:
+def build(lam: float, hl: float, reports: bool = False) -> dict[str, pd.DataFrame]:
     g = games()
     p = player_games()
     e = run_elo(g, k=20, hca=70, carry=0.6)
     r = ratings_cached(g, p, lam, hl)
     rates = box_rates()
     mr = expected_minutes(g, p)
+    ctx = context(g)
+    pan = availability.panel(g, p)
+    st, cov = injuries.statuses(g, p, hours_before=2.0)
+    prates = availability.play_rates(pan, st, cov)
+    variants = [("recent", mr, "exp_min"), ("oracle", availability_oracle(mr, p), "avail_min"),
+                ("pplay", availability.expected(pan, prates, use_reports=False), "exp_min")]
+    if reports:
+        variants.append(("pplay_rep2h", availability.expected(pan, prates, st, cov, use_reports=True), "exp_min"))
     out = {}
-    for name, mins, col in [("recent", mr, "exp_min"), ("avail", availability_oracle(mr, p), "avail_min")]:
+    for name, mins, col in variants:
         s = team_strength(g, r, mins, col)
         b = team_box(g, rates, mins, col)
-        d = e.merge(s, on="game_id", how="left").merge(b, on="game_id", how="left")
+        d = e.merge(s, on="game_id", how="left").merge(b, on="game_id", how="left").merge(ctx, on="game_id", how="left")
         d["str_diff"] = d.str_h - d.str_a
         out[name] = d
     return out
@@ -75,11 +89,13 @@ def main():
     ap.add_argument("--lam", type=float, default=5)
     ap.add_argument("--hl", type=float, default=365)
     ap.add_argument("--valid", action="store_true", help="also score the 2025-26 season against Kalshi")
+    ap.add_argument("--reports", action="store_true", help="add the injury-report (T-2 h) minutes variant")
     args = ap.parse_args()
     pd.set_option("display.width", 220)
-    data = build(args.lam, args.hl)
+    data = build(args.lam, args.hl, args.reports)
     variants = {"elo": ["elo"], "elo+rapm": ["elo", "rapm"], "elo+box": ["elo", "box"],
-                "elo+rapm+box": ["elo", "rapm", "box"], "rapm+box": ["rapm", "box"]}
+                "elo+rapm+box": ["elo", "rapm", "box"], "rapm+box": ["rapm", "box"],
+                "elo+rapm+box+ctx": ["elo", "rapm", "box", "ctx"]}
     rows = []
     preds = {}
     for mname, d in data.items():
@@ -91,11 +107,13 @@ def main():
     res = pd.DataFrame(rows).pivot(index="model", columns="minutes", values="tune_logloss")
     print(f"TUNE {TUNE}-{TUNE - 1999:02d} log loss (lam={args.lam:g}, half-life={args.hl:g} d)")
     print(res.to_string(float_format=lambda v: f"{v:.4f}"))
-    d = data["recent"].assign(p_v2=preds[("recent", "elo+rapm+box")], p_oracle=preds[("avail", "elo+rapm+box")])
+    d = data["recent"].assign(p_v2=preds[("recent", "elo+rapm+box")], p_oracle=preds[("oracle", "elo+rapm+box")],
+                              p_v3=preds[("recent", "elo+rapm+box+ctx")])
     # day-before version: same fitted model shape, features as of D-2 for teams on a back-to-back
     d24 = lag_back_to_back(data["recent"])
     d["p_v2_24h"] = fit_predict(d24, ["elo", "rapm", "box"])
-    d[["game_id", "season", "date", "home", "away", "home_win", "rest_h", "rest_a", "p_v2", "p_v2_24h", "p_oracle"]].to_parquet(NBA / "pred_v2.parquet")
+    d["p_v3_24h"] = fit_predict(d24, ["elo", "rapm", "box", "ctx"])
+    d[["game_id", "season", "date", "home", "away", "home_win", "rest_h", "rest_a", "p_v2", "p_v2_24h", "p_v3", "p_v3_24h", "p_oracle"]].to_parquet(NBA / "pred_v2.parquet")
     if args.valid:
         m = d.merge(kalshi_prices(), on="game_id")
         v = m[m.season == VALID]
