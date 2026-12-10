@@ -45,7 +45,6 @@ Kalshi's own accuracy on the 2025-26 games: log loss 0.5856 at T-24 h, 0.5765 at
 | B0 | Home win rate | 0.6929 | | |
 | B1 | Margin-of-victory Elo (K = 20, home edge 70 Elo, 60% carry-over between seasons) | 0.6143 | | grid-searched on training seasons |
 | B2 | B1 + rest: back-to-backs, 3+ days rest, 3 games in 4 days (logistic layer) | 0.6102 | +0.0230 [+0.011, +0.035] (model worse) | trading at the Kalshi ask loses 2-6% |
-
 | P1 | B2 + player ratings: ridge plus-minus at game level (shrinkage 10, half-life 1 year), weighted by expected minutes | 0.6056 | | shrinkage 3-100 and half-life 180-730 days barely change it |
 | P2 | B2 + box-score profiles: per-player rates over the last 40 games, weighted by expected minutes | 0.6021 | | |
 | **V2** | **B2 + P1 + P2** | **0.5998** | **+0.0112 [+0.003, +0.020]**; at T-24 h **+0.0024 [−0.006, +0.011]** (a tie) | |
