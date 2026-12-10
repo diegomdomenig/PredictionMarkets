@@ -3,6 +3,7 @@
 Writes
   data/nba/team_games.parquet    one row per team per game (box score totals, W/L, plus-minus)
   data/nba/player_games.parquet  one row per player per game played (box score line, minutes, plus-minus)
+  data/nba/preseason_player_games.parquet  preseason player lines (who played for whom before opening night)
 
 Season types: Regular Season, PlayIn (2020-21 on), Playoffs. Re-running refetches only seasons from --since
 (default: the current season) and keeps the rest, so the daily job stays cheap.
@@ -63,12 +64,13 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     last = current_season_start()
     first = args.since or last
-    for kind, name in [("T", "team_games"), ("P", "player_games")]:
+    for kind, name, types in [("T", "team_games", TYPES), ("P", "player_games", TYPES),
+                              ("P", "preseason_player_games", ["Pre Season"])]:
         path = OUT / f"{name}.parquet"
         old = pd.read_parquet(path) if path.exists() else None
         parts = []
         for y in range(first, last + 1):
-            for st in TYPES:
+            for st in types:
                 if st == "PlayIn" and y < 2020:
                     continue
                 df = fetch(season_str(y), kind, st)

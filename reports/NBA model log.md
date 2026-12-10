@@ -109,6 +109,22 @@ Rules fixed before looking: model V3-24h, Kalshi at T-24 h, 4¢ edge as the prim
 - **The holdout gap is concentrated in October 2026:** the model trails Kalshi by 0.045 over 88 games, against
   being 0.022 *better* in October 2025. Most likely off-season roster moves, which the start-of-season prior
   (last team played for) misses. November 2026 is +0.008, similar to November 2025 (+0.015).
+- **Preseason rosters do not fix October.** Putting players on the team they played for in the preseason
+  changed nothing (2024-25: 0.5959 vs 0.5957; Octobers 2010-23: 0.6159 vs 0.6152). The October 2026 excess
+  error is spread over many teams and looks like noise over 88 games.
+- **Maker version, simulated on the trade tape** (`models/nba/maker_sim.py`):
+  - At T-24 h, bid 1¢ above the best bid on the model's side.
+  - Filled at the first later trade in which a taker sells at or below that price.
+  - Held to settlement, maker fee paid.
+
+  | Season | Edge | Orders | Filled | Return per $ | 95% interval |
+  |---|---|---|---|---|---|
+  | 2025-26 | 4¢ | 647 | 92% | +5.0% | [−2.9, +13.6] |
+  | 2025-26 | 6¢ | 414 | 92% | +9.8% | [−0.7, +20.5] |
+  | 2026-27 | 4¢ | 146 | 90% | −8.7% | [−23.7, +5.6] |
+  | 2026-27 | 6¢ | 99 | 91% | −9.4% | [−27.4, +8.3] |
+
+  Unfilled bids are on teams that win more often, i.e. adverse selection.
 - **Verdict:** no taker edge from the day-before model. Capturing the price move would need cheap execution
   (maker orders; round-trip taker fees exceed the move). That can only be tested live.
 

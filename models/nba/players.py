@@ -85,20 +85,43 @@ def fit_ratings(g: pd.DataFrame, p: pd.DataFrame, lam: float = 30.0, halflife_da
     return pd.concat(out, ignore_index=True)
 
 
-def roster_prior(p: pd.DataFrame) -> dict[tuple[int, int], pd.Series]:
-    """Start-of-season rotation guess per (team, season): last season's minutes per game of the players whose
-    most recent appearance before the season started was for that team (point-in-time; rookies and players who
-    moved in the off-season are unknown until they play)."""
+def preseason_games() -> pd.DataFrame:
+    path = NBA / "preseason_player_games.parquet"
+    if not path.exists():
+        return pd.DataFrame(columns=["pid", "team", "date", "min", "season"])
+    q = pd.read_parquet(path, columns=["PLAYER_ID", "TEAM_ID", "GAME_DATE", "MIN", "SEASON"])
+    q = q.rename(columns={"PLAYER_ID": "pid", "TEAM_ID": "team", "MIN": "min"})
+    q["date"] = pd.to_datetime(q.GAME_DATE)
+    q["season"] = q.SEASON.str[:4].astype(int)
+    return q.drop(columns=["GAME_DATE", "SEASON"])
+
+
+PRESEASON_MPG_FACTOR = 0.6  # preseason minutes understate regular-season roles for stars, overstate for others
+
+
+def roster_prior(p: pd.DataFrame, use_preseason: bool = True) -> dict[tuple[int, int], pd.Series]:
+    """Start-of-season rotation guess per (team, season), point-in-time at the first regular-season game.
+
+    Team: the player's most recent appearance before that date, preseason games of the new season included
+    (so off-season signings and trades are known once the player has played a preseason game).
+    Minutes: last season's regular-season minutes per game (>= 5 games), else PRESEASON_MPG_FACTOR x his
+    preseason minutes per game (rookies, players returning from long absences)."""
     out = {}
+    pre = preseason_games() if use_preseason else None
     starts = p.groupby("season").date.min()
     for s, d0 in starts.items():
-        before = p[p.date < d0]
+        before = p[p.date < d0][["pid", "team", "date", "min", "season"]]
         if before.empty:
             continue
-        last = before.sort_values("date").groupby("pid").tail(1).set_index("pid").team
+        pres = pre[(pre.season == s) & (pre.date < d0)] if pre is not None else None
+        apps = pd.concat([before, pres]) if pres is not None and len(pres) else before
+        last = apps.sort_values("date").groupby("pid").tail(1).set_index("pid").team
         prev = before[before.season == s - 1]
         mpg = prev.groupby("pid")["min"].agg(["mean", "size"])
         mpg = mpg[mpg["size"] >= 5]["mean"]
+        if pres is not None and len(pres):
+            pre_mpg = pres.groupby("pid")["min"].mean() * PRESEASON_MPG_FACTOR
+            mpg = mpg.combine_first(pre_mpg[pre_mpg > 0])
         df = pd.DataFrame({"team": last.reindex(mpg.index), "mpg": mpg}).dropna()
         for team, t in df.groupby("team"):
             out[(int(team), int(s))] = t.mpg * 240.0 / t.mpg.sum()

@@ -110,4 +110,9 @@ def kalshi_prices(offsets_min=(1440, 120, 30), max_stale_min: int = 60) -> pd.Da
         d["p_kalshi"] = pd.concat([mid_h, mid_a], axis=1).mean(axis=1)
         d["offset_min"] = off
         rows.append(d.rename_axis("game_id").reset_index())
-    return pd.concat(rows, ignore_index=True)
+    out = pd.concat(rows, ignore_index=True)
+    tick = mk.pivot_table(index="game_id", columns="is_home", values="ticker", aggfunc="first")
+    out["home_ticker"] = out.game_id.map(tick.get(True))
+    out["away_ticker"] = out.game_id.map(tick.get(False))
+    out["start_ts"] = out.game_id.map(mk.groupby("game_id").start_ts.first())
+    return out
