@@ -1,0 +1,47 @@
+Polymarket window 2026-12-01 14:08:48 .. 2026-12-10 15:07:03; matched Kalshi markets: 1,225 in 575 games
+series
+KXBUNDESLIGAGAME      9
+KXEPLGAME            20
+KXLALIGAGAME         12
+KXLIGUE1GAME          7
+KXMLSGAME             6
+KXNBAGAME            39
+KXNCAAFGAME          18
+KXNCAAMBGAME        369
+KXNFLGAME            14
+KXNHLGAME            60
+KXSERIEAGAME         10
+KXUCLGAME            11
+dropping 9 of 1132 markets with median |gap| > 10c (team mapping errors): ['KXLIGUE1GAME-26DEC04TFCPSG-PSG', 'KXNBAGAME-26DEC01LACPHX-LAC', 'KXNBAGAME-26DEC06LACMIN-LAC', 'KXNCAAMBGAME-26DEC02MASSEMU-MASS', 'KXNCAAMBGAME-26DEC04TNSTGRAM-GRAM', 'KXNCAAMBGAME-26DEC07FDUFOR-FDU', 'KXNCAAMBGAME-26DEC07PENNLAF-PENN', 'KXSERIEAGAME-26DEC05FROINT-INT', 'KXUCLGAME-26DEC08AVLPSG-PSG']
+
+minutes with both prices fresh: 489,990
+
+GAP Kalshi mid - Polymarket price (probability units)
+            n   mean  abs_mean    p50    p90    p99
+phase                                              
+in     134459 0.0002    0.0038 0.0000 0.0100 0.0200
+pre    355531 0.0003    0.0035 0.0000 0.0100 0.0200
+
+APPARENT ARBITRAGE: Kalshi bid > PM + x or Kalshi ask < PM - x (PM has no bid/ask: indicative)
+phase  threshold  share_minutes  games
+   in     0.0200         0.0057    245
+  pre     0.0200         0.0005      9
+   in     0.0300         0.0033    157
+  pre     0.0300         0.0000      1
+   in     0.0500         0.0019     86
+  pre     0.0500         0.0000      0
+
+LEAD-LAG in play (1-min changes, 132,213 obs): positive beta on the lag = that venue leads
+                 model   beta   corr
+dKalshi(t) on dPM(t-1) 0.0020 0.0020
+dPM(t) on dKalshi(t-1) 0.0166 0.0163
+       contemporaneous 0.9798 0.9666
+
+ACCURACY at start - 30 min (same markets)
+     venue  markets  brier  logloss
+Kalshi mid     1083 0.1957   0.5704
+Polymarket     1083 0.1955   0.5698
+
+Polymarket fee fields on matched markets:
+ feesEnabled  takerBaseFee
+true         1000            722

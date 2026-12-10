@@ -1,4 +1,4 @@
-"""H8b: soccer in-play price jumps - momentum (under-reaction) or reversal (overshoot)? Real-time trigger only.
+"""H8b: in-play price jumps (soccer by default; any league via --series) - momentum (under-reaction) or reversal (overshoot)? Real-time trigger only.
 
 H8 conditions on ESPN goals, which only lists goals that stood (VAR-overturned goals are absent), and finds the
 reaction time from prices. Both can bias toward "buy the scorer". Here the event is defined from the market
@@ -58,11 +58,15 @@ def summarize(df, keys):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jump", type=float, default=0.08)
+    ap.add_argument("--series", nargs="*", default=SOCCER_SERIES,
+                    help="Kalshi series to scan (default: the 8 soccer competitions)")
+    ap.add_argument("--tag", default="", help="suffix for output files")
     args = ap.parse_args()
     J = args.jump
     pd.set_option("display.width", 250)
     con = duckdb.connect()
-    s = ",".join(f"'{x}'" for x in SOCCER_SERIES)
+    con.execute("set memory_limit = '12GB'")
+    s = ",".join(f"'{x}'" for x in args.series)
     con.execute(f"""
     create temp table st as
     with m as (
@@ -147,7 +151,7 @@ def main():
     fs = summarize(f[f.delay.isin(["015-030s", "030-060s", "060-120s"])], ["direction", "espn_goal", "split"])
     print("\n  15-120 s after the jump, by ESPN-goal match and split")
     print(fs.to_string(index=False, float_format=lambda x: f"{x:,.3f}"))
-    tag = f"{int(J * 100):02d}c"
+    tag = f"{int(J * 100):02d}c{args.tag}"
     jumps.to_csv(OUTDIR / f"h8b_jumps_{tag}.csv", index=False)
     summarize(q, ["d", "split"]).to_csv(OUTDIR / f"h8b_quotes_{tag}.csv", index=False)
     fills.to_csv(OUTDIR / f"h8b_fills_{tag}.csv", index=False)

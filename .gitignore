@@ -5,3 +5,7 @@ secrets/
 __pycache__/
 data/
 .tmp/
+
+# large regenerable analysis intermediates
+analysis/output/h8b_jumps_08c_*.csv
+analysis/output/*.parquet

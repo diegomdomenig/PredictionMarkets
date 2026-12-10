@@ -1,7 +1,7 @@
 # Results log: Kalshi sports markets
 
 Running record of every hypothesis tested on our own data, including the ones that failed. The aim is a
-write-up where each claim traces back to a script and an output file. Status as of 2026-12-09.
+write-up where each claim traces back to a script and an output file. Status as of 2026-12-10.
 
 ## Data
 
@@ -11,6 +11,8 @@ write-up where each claim traces back to a script and an output file. Status as 
 - **ESPN:** schedules, final scores and play-by-play with wall-clock timestamps. 23,163 of 23,445 Kalshi games
   (98.8%) are matched. The settled winner agrees with ESPN in 98–100% of matched games; the remaining
   disagreements are name-alias failures in the check itself, not wrong matches.
+- **Polymarket:** 1-minute price history (one price series per token, no bid/ask) for Dec 1–10 2026, plus daily
+  market metadata snapshots. Collected by `scripts/polymarket_daily.py`.
 - **Conventions:**
   - Returns are per $ invested, held to settlement.
   - "Net" means after Kalshi's taker fee of 0.07·p·(1−p) per contract.
@@ -49,6 +51,13 @@ write-up where each claim traces back to a script and an output file. Status as 
 | H9b | Home/away bias | None (residuals < 0.4¢, not significant) | Rejected |
 | H9c | **Popular-team favourites overpriced** (popularity from 2025 volume, tested on 2026) | Mid is 2.1¢ [0.7, 3.5] too high, but buying NO at the bid ≈ +0.4% (not significant) after spread and fee | Real but below taker cost |
 | H9d | US favourites overpriced at the mid, weekday and primetime | Favourites 1.0–1.6¢ too high (significant on weekdays and in primetime), underdogs about 1¢ too low. Below taker cost. | Real but small |
+| H8c | In-play jumps (≥8¢) in US leagues: NBA, NFL, NHL, MLB, NCAAMB, NCAAF, WNBA | 189,000 jumps in 16,900 games. Same picture as soccer. Buying with a jump that matches a real score ≈ 0 (e.g. NBA −0.6% test, +0.1% train). Jumps with no matching score revert, so buying with them loses (−3% to −14%). The only cell positive in both periods is MLB "with jump, run scored" (+4.4% [−0.1, 8.2] train, +1.6% [−0.8, 4.0] test); significant in neither. | Efficient |
+| H10 | Pre-game covariates the price may ignore: recent results vs expectation (surprise over last 1/3/5/10 games), streaks, small- vs large-trader order imbalance, rest days, back-to-backs | Holding Kalshi's price fixed, surprise_3/5 and streak predict wins in train (+0.05 log-odds per SD, CI excludes 0) but **flip to ≈0 or negative in test**. Order imbalance, rest and back-to-backs are null in both. No quintile is profitable at the ask. | Rejected (does not replicate) |
+| H10b (R2-H18) | Favourite-longshot bias stronger in thin, wide-spread markets | Platt slope b ≈ 0.96–1.01 in every spread tercile, train and test | Rejected |
+| H11 (R2-H2) | In-play calibration by pre-game strength | US leagues, 25–50% elapsed: prices too compressed for teams that were heavy favourites (>80¢, b = 1.17 [1.05, 1.31]) or heavy underdogs (<20¢, b = 1.15–1.17) before the game. Soccer and MLB are calibrated. Buying in-play favourites at an 80–95¢ ask: about −2% to +2%, never significant in both periods. | Real but not tradable as a taker |
+| H12 | YES vs NO side asymmetry (do NO takers do better at the same price?) | No difference. Pre-game 50–80¢: YES −6.9% / NO −6.4% (test), −10.2% / −10.6% (train). The H1b favourite loss is the same whichever contract expresses the bet. | Rejected |
+| R2-H19 | Ties and regulation-time settlement | NFL ties (7, mostly preseason) settle 50/50 ("scalar"); soccer settles on regulation time. 98 scalar markets are excluded from all analyses. | Data check |
+| H13 | **Cross-venue: Kalshi vs Polymarket on the same games** (Dec 1–10 2026, 575 games, 1,123 markets, 490,000 matched minutes) | Prices agree almost exactly. |Kalshi mid − Polymarket| median 0, 90th percentile 1¢, 99th percentile 2¢, both pre-game and in play. Kalshi bid above or ask below Polymarket by more than 3¢: 0% of pre-game minutes and 0.3% of in-play minutes; every in-play episode closed within 2 minutes (fast moves sampled at slightly different times). 1-minute lead-lag: changes move together in the same minute (β = 0.98); Kalshi leads only marginally (β = 0.017 vs 0.002). Accuracy 30 min before the start is the same (Brier 0.1957 Kalshi vs 0.1955 Polymarket). Polymarket charges taker fees on all matched markets. | **No cross-venue arbitrage at 1-minute resolution** |
 
 ### What this adds up to so far
 
@@ -60,22 +69,25 @@ write-up where each claim traces back to a script and an output file. Status as 
 - **Who can capture it:** probably only a maker, i.e. resting orders on the underdog side or selling
   favourites. Whether that is profitable depends on fill rates and adverse selection. That needs order-book or
   queue data, which we do not have historically; a live recorder or a small paper-trading test would answer it.
-- **In play,** prices absorb shocks within seconds. ESPN's feed is too slow to trade on.
+- **In play,** prices absorb shocks within seconds, in soccer and in all seven US leagues. ESPN's feed is too slow
+  to trade on. Pre-game heavy favourites and underdogs stay slightly too close to 50% in the first half of
+  US games, but not by enough to buy at the ask.
+- **Kalshi and Polymarket price the same games identically** (within 1¢ 90% of the time). Neither venue is the
+  sharper one, and there is no cross-venue arbitrage visible in minute data. Faster data (second-level order
+  books on both venues) would be needed to look for brief gaps.
+- **Simple stories do not survive out of sample:** recent form, streaks, rest, order flow, YES vs NO, thin
+  markets. Train-period effects of recent results disappeared in 2026.
 
 ## Queue: hypotheses not yet tested
 
-From `research_notes/.../additional_research_round2.md` (R2-H1 to R2-H19) and the original plan:
-
-- R2-H2: heavy favourites in play. Note: Backhoff-Veraguas et al. (arXiv 2612.13313, Dec 2026, not yet
-  verified) report the in-play slope 1.06–1.08 is driven by heavy favourites.
 - R2-H9: Kalshi taker share as a "betting percentage"; sentiment-driven pre-game moves should reverse by the
   start.
-- R2-H8: overreaction to a team's recent results and streaks.
-- R2-H13: end-of-season and tanking effects.
-- R2-H18: longshot bias stronger in thinner markets.
-- R2-H19: NFL ties and regulation-time settlement (data check).
-- Original plan: H3 (Kalshi parlays/combos), H4 (Polymarket on-chain flow), cross-venue Kalshi vs Polymarket
-  vs Novig (needs a few more weeks of the daily Polymarket archive).
+- R2-H13: end-of-season and tanking effects; R2-H15: promoted teams early in the season; R2-H16: second legs
+  of two-legged ties.
+- Maker-side test of H1b/H9 (rest bids on underdogs pre-game): needs a live order-book recorder or paper
+  trading.
+- Original plan: H3 (Kalshi parlays/combos), H4 (Polymarket on-chain flow), Novig. H13 should be rerun once
+  the Polymarket archive covers more weeks, and at second resolution if a live recorder is added.
 
 ## Scripts and outputs
 
@@ -90,3 +102,8 @@ From `research_notes/.../additional_research_round2.md` (R2-H1 to R2-H19) and th
 | H8b | `analysis/h8b_soccer_jumps.py` | `h8b_*_08c.csv` |
 | H9 | `analysis/h9_pregame_biases.py` | `h9_*.csv` |
 | H1b | `analysis/h1b_pregame_oos.py` | `h1b_*.csv` |
+| H8c | `analysis/h8b_soccer_jumps.py --series KX…GAME --tag _KX…GAME` | `h8b_*_08c_KX*GAME.csv`, `h8b_us.log` |
+| H10 | `analysis/h10_pregame_covariates.py` | `h10_*.csv`, `h10.log` |
+| H11 | `analysis/h11_inplay_favorites.py` | `h11_*.csv`, `h11.log` |
+| H12 | `analysis/h12_yes_no_side.py` | `h12_yes_no.csv`, `h12.log` |
+| H13 | `analysis/h13_cross_venue.py` | `h13_*.csv`, `h13.log` |

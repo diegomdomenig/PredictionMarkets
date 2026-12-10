@@ -1,0 +1,77 @@
+=== KXNBAGAME
+in-play jumps >= 0.08: 19,481 in 1,665 games; 96.7% line up with an ESPN goal
+BUY IN JUMP DIRECTION at last-trade price at t + d (indicative), all jumps
+REAL TAKER FILLS by delay since the jump (all jumps)
+against jump 000-005s   1634  164671  16,604,677.017      0.436   -0.086 [-0.134,-0.041]
+against jump 005-015s   1647  308553  29,670,125.961      0.428   -0.071 [-0.111,-0.028]
+against jump 015-030s   1649  447323  43,064,333.788      0.424   -0.097 [-0.134,-0.061]
+against jump 030-060s   1657  853968  79,817,099.710      0.416   -0.068 [-0.099,-0.035]
+against jump 060-120s   1662 1599380 151,106,594.932      0.418   -0.074 [-0.105,-0.043]
+   with jump 000-005s   1665  216512  31,324,144.702      0.547   -0.069 [-0.116,-0.025]
+   with jump 005-015s   1638  289233  34,759,286.169      0.563   -0.032 [-0.064,-0.000]
+=== KXNFLGAME
+in-play jumps >= 0.08: 7,788 in 537 games; 27.1% line up with an ESPN goal
+BUY IN JUMP DIRECTION at last-trade price at t + d (indicative), all jumps
+REAL TAKER FILLS by delay since the jump (all jumps)
+against jump 000-005s    532  106260  11,455,839.224      0.435   -0.015 [-0.106,+0.082]
+against jump 005-015s    529  168493  19,066,994.063      0.427   -0.071 [-0.159,+0.014]
+against jump 015-030s    532  236227  26,552,217.796      0.429   -0.049 [-0.108,+0.010]
+against jump 030-060s    533  468184  50,934,570.487      0.435   -0.057 [-0.110,-0.004]
+against jump 060-120s    536  903822  99,280,511.769      0.433   -0.050 [-0.103,+0.002]
+   with jump 000-005s    537  166042  23,581,469.584      0.586    0.019 [-0.045,+0.074]
+   with jump 005-015s    528  160595  23,184,306.576      0.584   -0.094 [-0.177,-0.026]
+=== KXNHLGAME
+in-play jumps >= 0.08: 20,600 in 2,085 games; 65.9% line up with an ESPN goal
+BUY IN JUMP DIRECTION at last-trade price at t + d (indicative), all jumps
+REAL TAKER FILLS by delay since the jump (all jumps)
+against jump 000-005s   2025   75849  3,319,336.879      0.456   -0.177 [-0.241,-0.115]
+against jump 005-015s   1982   69691  2,765,474.202      0.446   -0.056 [-0.117,+0.008]
+against jump 015-030s   2018   95905  3,742,040.120      0.436   -0.097 [-0.139,-0.058]
+against jump 030-060s   2041  198090  8,837,455.275      0.427   -0.076 [-0.119,-0.034]
+against jump 060-120s   2055  415422 19,807,581.778      0.410   -0.061 [-0.095,-0.025]
+   with jump 000-005s   2085  239827 14,332,243.800      0.565    0.034 [+0.007,+0.061]
+   with jump 005-015s   1990   75354  3,176,596.280      0.571   -0.030 [-0.073,+0.012]
+=== KXMLBGAME
+in-play jumps >= 0.08: 51,625 in 4,598 games; 43.5% line up with an ESPN goal
+BUY IN JUMP DIRECTION at last-trade price at t + d (indicative), all jumps
+REAL TAKER FILLS by delay since the jump (all jumps)
+against jump 000-005s   4419  211780  11,512,309.058      0.445   -0.029 [-0.087,+0.035]
+against jump 005-015s   4098  264300  18,306,070.200      0.435   -0.065 [-0.101,-0.028]
+against jump 015-030s   4248  351406  29,455,696.851      0.429   -0.035 [-0.063,-0.007]
+against jump 030-060s   4406  662920  51,349,389.417      0.418   -0.064 [-0.088,-0.038]
+against jump 060-120s   4491 1286689  99,980,040.063      0.415   -0.060 [-0.083,-0.036]
+   with jump 000-005s   4583  488420  33,744,772.541      0.557   -0.040 [-0.076,-0.007]
+   with jump 005-015s   4136  253150  21,039,823.565      0.561   -0.020 [-0.048,+0.008]
+=== KXNCAAMBGAME
+in-play jumps >= 0.08: 56,158 in 5,381 games; 94.4% line up with an ESPN goal
+BUY IN JUMP DIRECTION at last-trade price at t + d (indicative), all jumps
+REAL TAKER FILLS by delay since the jump (all jumps)
+against jump 000-005s   4968  152208   9,313,812.900      0.442   -0.058 [-0.093,-0.026]
+against jump 005-015s   4838  247826  14,599,623.200      0.428   -0.061 [-0.103,-0.016]
+against jump 015-030s   4953  363362  21,775,963.348      0.427   -0.041 [-0.081,-0.001]
+against jump 030-060s   5087  672957  40,393,309.035      0.427   -0.028 [-0.052,-0.005]
+against jump 060-120s   5185 1257521  77,976,717.612      0.430   -0.041 [-0.070,-0.012]
+   with jump 000-005s   5338  308885  26,391,810.554      0.516   -0.051 [-0.082,-0.023]
+   with jump 005-015s   4841  220987  16,735,707.251      0.557   -0.023 [-0.048,+0.002]
+=== KXNCAAFGAME
+in-play jumps >= 0.08: 25,768 in 2,018 games; 28.7% line up with an ESPN goal
+BUY IN JUMP DIRECTION at last-trade price at t + d (indicative), all jumps
+REAL TAKER FILLS by delay since the jump (all jumps)
+against jump 000-005s   1803  140206   8,953,736.310      0.454   -0.081 [-0.133,-0.028]
+against jump 005-015s   1772  214220  15,550,027.046      0.439   -0.016 [-0.070,+0.035]
+against jump 015-030s   1816  285821  21,869,957.551      0.433   -0.048 [-0.095,-0.002]
+against jump 030-060s   1884  557742  43,530,626.621      0.446   -0.034 [-0.074,+0.004]
+against jump 060-120s   1923 1052332  86,923,759.832      0.440   -0.039 [-0.075,+0.002]
+   with jump 000-005s   2011  307803  22,851,733.333      0.537   -0.005 [-0.075,+0.080]
+   with jump 005-015s   1799  203164  19,416,333.169      0.551    0.007 [-0.032,+0.049]
+=== KXWNBAGAME
+in-play jumps >= 0.08: 7,104 in 622 games; 94.4% line up with an ESPN goal
+BUY IN JUMP DIRECTION at last-trade price at t + d (indicative), all jumps
+REAL TAKER FILLS by delay since the jump (all jumps)
+against jump 000-005s    582   24177  1,429,869.951      0.453   -0.005 [-0.087,+0.073]
+against jump 005-015s    572   43971  2,552,535.037      0.450   -0.076 [-0.149,-0.007]
+against jump 015-030s    590   64425  3,481,431.708      0.434   -0.109 [-0.173,-0.045]
+against jump 030-060s    596  125715  7,119,344.451      0.431   -0.041 [-0.101,+0.015]
+against jump 060-120s    608  230312 13,353,857.509      0.431   -0.077 [-0.141,-0.017]
+   with jump 000-005s    620   53234  5,376,978.734      0.545    0.004 [-0.059,+0.070]
+   with jump 005-015s    590   48318  3,576,491.516      0.567    0.049 [-0.004,+0.105]
