@@ -1,0 +1,113 @@
+"""Model v2: Elo + rest + player ratings (ridge) + box-score profiles, weighted by expected minutes.
+
+Minutes variants
+  recent  point-in-time expected minutes (EWMA of recent minutes)                -> a real model
+  avail   expected minutes of the players who actually played (oracle for injury information) -> upper bound
+
+    .venv/Scripts/python -m models.nba.run_v2 --lam 5 --hl 365
+"""
+from __future__ import annotations
+
+import argparse
+
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+
+from models.nba.asof import lag_back_to_back
+from models.nba.box import box_rates, team_box
+from models.nba.data import NBA, TRAIN_END, TUNE, VALID, games, kalshi_prices
+from models.nba.elo import run_elo
+from models.nba.evaluate import bet_sim, logloss, paired_diff, score_table
+from models.nba.players import availability_oracle, expected_minutes, fit_ratings, player_games, team_strength
+from models.nba.run_baseline import features
+
+FIRST_SCORED = 2003
+
+
+def ratings_cached(g, p, lam, hl):
+    path = NBA / f"ratings_lam{lam:g}_hl{hl:g}.parquet"
+    if path.exists():
+        return pd.read_parquet(path)
+    r = fit_ratings(g, p, lam=lam, halflife_days=hl)
+    r.to_parquet(path)
+    return r
+
+
+def design_matrix(e: pd.DataFrame, use: list[str]) -> pd.DataFrame:
+    X = features(e)
+    if "elo" not in use:
+        X = X.drop(columns=["elo_diff", "playoff"])
+    if "rapm" in use:
+        X["str_diff"] = e.str_diff
+    if "box" in use:
+        for c in [c for c in e.columns if c.startswith("bx_")]:  # home-minus-away differences only
+            X[c] = e[c] / 10
+    return X.fillna(0.0)
+
+
+def fit_predict(e: pd.DataFrame, use: list[str], C: float = 1.0) -> np.ndarray:
+    X = design_matrix(e, use)
+    tr = ((e.season >= FIRST_SCORED) & (e.season <= TRAIN_END)).values
+    lr = LogisticRegression(max_iter=5000, C=C).fit(X[tr], e.home_win[tr])
+    return lr.predict_proba(X)[:, 1]
+
+
+def build(lam: float, hl: float) -> dict[str, pd.DataFrame]:
+    g = games()
+    p = player_games()
+    e = run_elo(g, k=20, hca=70, carry=0.6)
+    r = ratings_cached(g, p, lam, hl)
+    rates = box_rates()
+    mr = expected_minutes(g, p)
+    out = {}
+    for name, mins, col in [("recent", mr, "exp_min"), ("avail", availability_oracle(mr, p), "avail_min")]:
+        s = team_strength(g, r, mins, col)
+        b = team_box(g, rates, mins, col)
+        d = e.merge(s, on="game_id", how="left").merge(b, on="game_id", how="left")
+        d["str_diff"] = d.str_h - d.str_a
+        out[name] = d
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lam", type=float, default=5)
+    ap.add_argument("--hl", type=float, default=365)
+    ap.add_argument("--valid", action="store_true", help="also score the 2025-26 season against Kalshi")
+    args = ap.parse_args()
+    pd.set_option("display.width", 220)
+    data = build(args.lam, args.hl)
+    variants = {"elo": ["elo"], "elo+rapm": ["elo", "rapm"], "elo+box": ["elo", "box"],
+                "elo+rapm+box": ["elo", "rapm", "box"], "rapm+box": ["rapm", "box"]}
+    rows = []
+    preds = {}
+    for mname, d in data.items():
+        for vname, use in variants.items():
+            pr = fit_predict(d, use)
+            tu = (d.season == TUNE).values
+            rows.append(dict(minutes=mname, model=vname, tune_logloss=logloss(pr[tu], d.home_win[tu])))
+            preds[(mname, vname)] = pr
+    res = pd.DataFrame(rows).pivot(index="model", columns="minutes", values="tune_logloss")
+    print(f"TUNE {TUNE}-{TUNE - 1999:02d} log loss (lam={args.lam:g}, half-life={args.hl:g} d)")
+    print(res.to_string(float_format=lambda v: f"{v:.4f}"))
+    d = data["recent"].assign(p_v2=preds[("recent", "elo+rapm+box")], p_oracle=preds[("avail", "elo+rapm+box")])
+    # day-before version: same fitted model shape, features as of D-2 for teams on a back-to-back
+    d24 = lag_back_to_back(data["recent"])
+    d["p_v2_24h"] = fit_predict(d24, ["elo", "rapm", "box"])
+    d[["game_id", "season", "date", "home", "away", "home_win", "rest_h", "rest_a", "p_v2", "p_v2_24h", "p_oracle"]].to_parquet(NBA / "pred_v2.parquet")
+    if args.valid:
+        m = d.merge(kalshi_prices(), on="game_id")
+        v = m[m.season == VALID]
+        print(f"\nVALID {VALID}-{VALID - 1999:02d} vs Kalshi")
+        print(score_table(v, ["p_v2", "p_oracle", "p_kalshi"], by="offset_min").to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+        for off in (1440, 120, 30):
+            for c in ("p_v2", "p_oracle"):
+                r = paired_diff(v[v.offset_min == off], c, "p_kalshi")
+                print(f"  T-{off:>4} {c:9s} minus Kalshi: {r['diff']:+.4f} [{r['lo']:+.4f}, {r['hi']:+.4f}] ({r['games']} games)")
+        for edge in (0.03, 0.06, 0.10):
+            print("  trade T-120, edge", edge, bet_sim(v[v.offset_min == 120], "p_v2", edge))
+
+
+if __name__ == "__main__":
+    main()
