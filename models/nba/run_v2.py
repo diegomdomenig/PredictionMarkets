@@ -22,6 +22,7 @@ from models.nba.data import NBA, TRAIN_END, TUNE, VALID, games, kalshi_prices
 from models.nba.elo import run_elo
 from models.nba.evaluate import bet_sim, logloss, paired_diff, score_table
 from models.nba.players import availability_oracle, expected_minutes, fit_ratings, player_games, team_strength
+from models.nba.ratings_box import ratings_box_cached
 from models.nba.run_baseline import features
 
 FIRST_SCORED = 2003
@@ -59,11 +60,11 @@ def fit_predict(e: pd.DataFrame, use: list[str], C: float = 1.0) -> np.ndarray:
     return lr.predict_proba(X)[:, 1]
 
 
-def build(lam: float, hl: float, reports: bool = False) -> dict[str, pd.DataFrame]:
+def build(lam: float, hl: float, reports: bool = False, box_prior: bool = False) -> dict[str, pd.DataFrame]:
     g = games()
     p = player_games()
     e = run_elo(g, k=20, hca=70, carry=0.6)
-    r = ratings_cached(g, p, lam, hl)
+    r = ratings_box_cached(g, p, lam, hl) if box_prior else ratings_cached(g, p, lam, hl)
     rates = box_rates()
     mr = expected_minutes(g, p)
     ctx = context(g)
@@ -90,9 +91,11 @@ def main():
     ap.add_argument("--hl", type=float, default=365)
     ap.add_argument("--valid", action="store_true", help="also score the 2025-26 season against Kalshi")
     ap.add_argument("--reports", action="store_true", help="add the injury-report (T-2 h) minutes variant")
+    ap.add_argument("--box-prior", action="store_true", help="player ratings with a box-score prior (ratings_box)")
+    ap.add_argument("--out", default="pred_v2.parquet")
     args = ap.parse_args()
     pd.set_option("display.width", 220)
-    data = build(args.lam, args.hl, args.reports)
+    data = build(args.lam, args.hl, args.reports, args.box_prior)
     variants = {"elo": ["elo"], "elo+rapm": ["elo", "rapm"], "elo+box": ["elo", "box"],
                 "elo+rapm+box": ["elo", "rapm", "box"], "rapm+box": ["rapm", "box"],
                 "elo+rapm+box+ctx": ["elo", "rapm", "box", "ctx"]}
@@ -105,7 +108,7 @@ def main():
             rows.append(dict(minutes=mname, model=vname, tune_logloss=logloss(pr[tu], d.home_win[tu])))
             preds[(mname, vname)] = pr
     res = pd.DataFrame(rows).pivot(index="model", columns="minutes", values="tune_logloss")
-    print(f"TUNE {TUNE}-{TUNE - 1999:02d} log loss (lam={args.lam:g}, half-life={args.hl:g} d)")
+    print(f"TUNE {TUNE}-{TUNE - 1999:02d} log loss (lam={args.lam:g}, half-life={args.hl:g} d, box prior={args.box_prior})")
     print(res.to_string(float_format=lambda v: f"{v:.4f}"))
     d = data["recent"].assign(p_v2=preds[("recent", "elo+rapm+box")], p_oracle=preds[("oracle", "elo+rapm+box")],
                               p_v3=preds[("recent", "elo+rapm+box+ctx")])
@@ -119,7 +122,7 @@ def main():
     if "pplay_rep2h" in data:
         d["p_v3_rep2h"] = preds[("pplay_rep2h", "elo+rapm+box+ctx")]
         cols.append("p_v3_rep2h")
-    d[["game_id", "season", "date", "home", "away", "home_win", "rest_h", "rest_a"] + cols].to_parquet(NBA / "pred_v2.parquet")
+    d[["game_id", "season", "date", "home", "away", "home_win", "rest_h", "rest_a"] + cols].to_parquet(NBA / args.out)
     if args.valid:
         m = d.merge(kalshi_prices(), on="game_id")
         v = m[m.season == VALID]

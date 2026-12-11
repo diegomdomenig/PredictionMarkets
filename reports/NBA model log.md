@@ -51,6 +51,7 @@ Kalshi's own accuracy on the 2025-26 games: log loss 0.5856 at T-24 h, 0.5765 at
 | V2-24h | V2, with every feature cut off at D−2 for teams on a back-to-back (leak-free day-before prediction) | | T-24 h: +0.0025 [−0.006, +0.011] | |
 | V3 | V2 + start-of-season roster prior (last season's minutes, by each player's last team) + context: travel, time-zone shift, altitude, trailing home-court strength, 2020 bubble | 0.5957 | | season openers were the weak spot (0.74 log loss in 2024-25) |
 | V3-24h | V3 with the day-before cut-off | | T-24 h, 2025-26: +0.0028 [−0.006, +0.010]; **2026-27 holdout: +0.0197 [+0.003, +0.035]** | see "Holdout" below |
+| V4 | V3 with box-prior player ratings (rating = box-score profile × weights fitted jointly + ridge-shrunk deviation; shrinkage 10, half-life 1 year) | 0.5943 | +0.0111 [+0.003, +0.019]; T-24 h (day-before cut-off): +0.0023 [−0.006, +0.010] | shrinkage 3 / 30 / 100 and half-life 180 d were worse on tune |
 | Oracle | V2 with perfect knowledge of who plays (expected minutes of players who actually played) | 0.5955 | T-2 h: +0.0090 [+0.001, +0.018] | upper bound for injury information |
 
 B2 coefficients: a home back-to-back costs −0.22 log-odds and an away back-to-back +0.29 (for the home team),
@@ -151,8 +152,47 @@ Rules fixed before looking: model V3-24h, Kalshi at T-24 h, 4¢ edge as the prim
   only 0.001-0.004 of log loss, and the oracle still trails Kalshi. The model's gap to the market is in how
   strong players and teams are, not in who is available.
 
+## Box-score prior in the player ratings (2026-12-11)
+
+- **Model** (`models/nba/ratings_box.py`): at each weekly refit, player rating = box-score profile · weights + a
+  player-specific deviation. The profile is decayed per-48 rates of 12 box stats plus minutes per game, shrunk to
+  the league rate with 250 pseudo-minutes. The weights are fitted jointly with the deviations on games before the
+  refit date; the deviation is ridge-shrunk to 0. Low-minute players are rated by their box score instead of a
+  league-wide constant. Fitted weights look sensible (turnovers −2 to −3 per 48, steals +1 to +2, three-pointers made
+  +0.8 to +1, assists, blocks and offensive rebounds positive).
+- **Tune grid (V3 features, recent minutes):** shrinkage 3 → 0.5952, 10 → **0.5943**, 30 → 0.5952, 100 → 0.5973;
+  half-life 180 d at 10 → 0.5946. Previous V3: 0.5959. The ratings-only model gains more (0.6045 → 0.6017).
+- **Validation 2025-26:** 0.5880 vs 0.5887 at T-24 h, 0.5876 vs 0.5883 at T-2 h. Same direction as tune, but small.
+  Against Kalshi: T-24 h +0.0023 [−0.006, +0.010] (tie), T-2 h +0.0111 [+0.003, +0.019], T-30 m +0.0123.
+  Day-before trading on validation is not better than before (4¢ edge: +2.7%, CI −7% to +12%).
+- **The earlier availability "oracle" leaked.** Knowing that a deep-bench player appeared is a hint of a blowout.
+  Restricted to rotation players (expected minutes ≥ 15), knowing who played gives 0.587 on validation, the same as
+  the last injury report before tip-off (0.5872, report ≤ 30 min before tip). The reports therefore already carry
+  essentially all the legitimate who-plays information.
+- **Injury news weight:** giving the report-driven change in team strength its own coefficient (fitted on
+  2019-2023) puts it 35% above the normal strength coefficient, but tune is unchanged (0.5930 either way) while
+  validation improves (0.5872 → 0.5850). Not adopted: tune decides. Kalshi's price moves only 0.42× the model's
+  report-driven change from T-24 h to T-30 m (correlation 0.26): most report news is already priced a day ahead.
+- **Not looked at:** the 2026-27 holdout. V4 does not beat Kalshi on validation, so there is nothing to confirm.
+
+## Lessons to carry to other sports
+
+1. **The market is the benchmark, not a naive baseline.** A model that clearly beats Elo can still be 0.01 log loss
+   behind the market at game time. Score against market prices on the same games from the start.
+2. **The day-before market is the soft spot.** The NBA model ties Kalshi at T-24 h and loses at tip-off; the market
+   learns about 0.01 of log loss in the last day, and partly moves toward the model (slope 0.2). Edges, if any, are
+   early, and capturing them needs cheap execution (maker orders), not taker trades.
+3. **Rating quality is the lever; availability is mostly a solved input.** Missed-game streaks get most of the
+   who-plays information; official reports add a little; even perfect lineup knowledge is worth only ~0.002-0.004.
+4. **Oracles leak in subtle ways.** "Who played" leaks the score through garbage-time appearances; "actual minutes"
+   leaks through blowout rotations; day-before features leak through back-to-back games. Check every upper bound.
+5. **Tune decides; validation confirms; the holdout is looked at once.** Several ideas helped on one season and
+   not the other (preseason rosters, injury-news weight). Small consistent gains (box prior) are the real ones.
+6. **Simple learners win at this sample size.** A logistic layer on a few strong features beat gradient boosting.
+
 ## Next
 
 - ~~Injury-report minutes for a T-2 h model~~: done, no gain (above).
-- Box-score prior inside the ridge ratings (the remaining lever: rating quality); travel and altitude; better early-season and new-player handling.
-- Then a single look at the 2026-27 holdout, followed by live paper trading at T-24 h.
+- ~~Box-score prior inside the ridge ratings~~: done, small gain (V4), still behind Kalshi at tip-off.
+- NBA pre-game: no edge from free data at present. Options: live maker paper trading at T-24 h (weak evidence), or
+  move to MLB with the lessons above.

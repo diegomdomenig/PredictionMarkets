@@ -16,8 +16,8 @@ from models.nba.data import NBA, kalshi_prices
 from models.nba.evaluate import fee, logloss, paired_diff
 
 
-def evaluate(season: int, model: str, edges=(0.02, 0.04, 0.06, 0.08)) -> None:
-    d = pd.read_parquet(NBA / "pred_v2.parquet")
+def evaluate(season: int, model: str, edges=(0.02, 0.04, 0.06, 0.08), preds: str = "pred_v2.parquet") -> None:
+    d = pd.read_parquet(NBA / preds)
     k = kalshi_prices(offsets_min=(1440, 30))
     w = k.pivot(index="game_id", columns="offset_min", values=["p_kalshi", "home_ask", "away_ask", "home_bid", "away_bid"])
     w.columns = [f"{a}_{b}" for a, b in w.columns]
@@ -56,5 +56,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", type=int, required=True)
     ap.add_argument("--model", default="p_v3_24h")
+    ap.add_argument("--preds", default="pred_v2.parquet")
     a = ap.parse_args()
-    evaluate(a.season, a.model)
+    evaluate(a.season, a.model, preds=a.preds)
