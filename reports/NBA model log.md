@@ -128,8 +128,31 @@ Rules fixed before looking: model V3-24h, Kalshi at T-24 h, 4¢ edge as the prim
 - **Verdict:** no taker edge from the day-before model. Capturing the price move would need cheap execution
   (maker orders; round-trip taker fees exceed the move). That can only be tested live.
 
+## Injury reports at T-2 h (2026-12-11)
+
+- **Data:** 9,208 official injury reports, 2019-2026, 794k rows; more than 98% of games have a report published
+  at least 2 h before tip-off (median age at tip 2-2.5 h).
+- **Statuses are informative and stable across seasons.** Share of listed players who then play: Out 0-1%,
+  Doubtful 0-5%, Questionable 48-54%, Probable 88-93%.
+- **But they barely improve the model.** Log loss of the full model (elo + ratings + box + context) per season,
+  with minutes from the missed-game streak only, from the 2 h report, and from knowing who actually played:
+
+  | Season | Streak only | + 2 h report | Who played (oracle) |
+  |---|---|---|---|
+  | 2021-22 | 0.6187 | 0.6172 | 0.6178 |
+  | 2022-23 | 0.6340 | 0.6342 | 0.6335 |
+  | 2023-24 | 0.5937 | 0.5930 | 0.5942 |
+  | 2024-25 (tune) | 0.5975 | 0.5949 | 0.5943 |
+  | 2025-26 (validation) | 0.5890 | 0.5893 | 0.5847 |
+
+  On 2025-26 against Kalshi at T-2 h: streak only +0.0118 [+0.004, +0.020], with reports +0.0119
+  [+0.004, +0.020], oracle +0.0076 [−0.001, +0.016].
+- **Reading:** who plays is mostly known from the missed-game streak. Even perfect knowledge of who plays is worth
+  only 0.001-0.004 of log loss, and the oracle still trails Kalshi. The model's gap to the market is in how
+  strong players and teams are, not in who is available.
+
 ## Next
 
-- Injury-report minutes (Out / Doubtful → 0, Questionable discounted) for a T-2 h model; compare with the oracle.
-- Box-score prior inside the ridge ratings; travel and altitude; better early-season and new-player handling.
+- ~~Injury-report minutes for a T-2 h model~~: done, no gain (above).
+- Box-score prior inside the ridge ratings (the remaining lever: rating quality); travel and altitude; better early-season and new-player handling.
 - Then a single look at the 2026-27 holdout, followed by live paper trading at T-24 h.

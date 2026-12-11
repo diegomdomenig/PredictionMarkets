@@ -113,18 +113,25 @@ def main():
     d24 = lag_back_to_back(data["recent"])
     d["p_v2_24h"] = fit_predict(d24, ["elo", "rapm", "box"])
     d["p_v3_24h"] = fit_predict(d24, ["elo", "rapm", "box", "ctx"])
-    d[["game_id", "season", "date", "home", "away", "home_win", "rest_h", "rest_a", "p_v2", "p_v2_24h", "p_v3", "p_v3_24h", "p_oracle"]].to_parquet(NBA / "pred_v2.parquet")
+    d["p_v3_oracle"] = preds[("oracle", "elo+rapm+box+ctx")]
+    d["p_v3_pplay"] = preds[("pplay", "elo+rapm+box+ctx")]
+    cols = ["p_v2", "p_v2_24h", "p_v3", "p_v3_24h", "p_oracle", "p_v3_oracle", "p_v3_pplay"]
+    if "pplay_rep2h" in data:
+        d["p_v3_rep2h"] = preds[("pplay_rep2h", "elo+rapm+box+ctx")]
+        cols.append("p_v3_rep2h")
+    d[["game_id", "season", "date", "home", "away", "home_win", "rest_h", "rest_a"] + cols].to_parquet(NBA / "pred_v2.parquet")
     if args.valid:
         m = d.merge(kalshi_prices(), on="game_id")
         v = m[m.season == VALID]
         print(f"\nVALID {VALID}-{VALID - 1999:02d} vs Kalshi")
-        print(score_table(v, ["p_v2", "p_oracle", "p_kalshi"], by="offset_min").to_string(index=False, float_format=lambda x: f"{x:.4f}"))
-        for off in (1440, 120, 30):
-            for c in ("p_v2", "p_oracle"):
+        mc = [c for c in ("p_v3", "p_v3_pplay", "p_v3_rep2h", "p_v3_oracle") if c in d]
+        print(score_table(v, mc + ["p_kalshi"], by="offset_min").to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+        for off in (120, 30):
+            for c in mc:
                 r = paired_diff(v[v.offset_min == off], c, "p_kalshi")
                 print(f"  T-{off:>4} {c:9s} minus Kalshi: {r['diff']:+.4f} [{r['lo']:+.4f}, {r['hi']:+.4f}] ({r['games']} games)")
         for edge in (0.03, 0.06, 0.10):
-            print("  trade T-120, edge", edge, bet_sim(v[v.offset_min == 120], "p_v2", edge))
+            print("  trade T-120, edge", edge, bet_sim(v[v.offset_min == 120], mc[-2] if len(mc) > 2 else mc[0], edge))
 
 
 if __name__ == "__main__":
