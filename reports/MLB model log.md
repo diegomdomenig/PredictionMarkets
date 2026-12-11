@@ -93,7 +93,39 @@ and T-30 m, and the early version (projected lineups) for T-24 h and T-6 h. Look
 3. **pre-registered trading rule:** buy at the T-24 h ask when the early model's edge after the taker fee is ≥ 2¢,
    hold to settlement; secondary: the same at T-2 h with the full model.
 
+## Holdout 2026 (looked at once, 2026-12-11)
+
+| Horizon | Model | Model minus Kalshi | Kalshi drift toward the model by T-30 m |
+|---|---|---|---|
+| T-24 h | V1-early | −0.0000 [−0.0025, +0.0025] | **0.43 [0.39, 0.47]** |
+| T-6 h | V1-early | +0.0014 [−0.0009, +0.0038] | 0.10 [0.06, 0.13] |
+| T-2 h | V1 | +0.0013 [−0.0009, +0.0035] | 0.01 |
+| T-30 m | V1 | +0.0011 [−0.0011, +0.0034] | |
+
+- **Pre-registered rule fails:** buy at the T-24 h ask with edge ≥ 2¢, hold: 369 bets, **−2.4% [−12.5%, +8.3%]**.
+  Secondary (T-2 h, 2¢): −5.5% [−16.7%, +5.4%].
+- **The day-before market under-prices the starters and lineups.** The T-24 h → T-30 m move loads on the model's
+  pitcher/lineup information (joint regression: model gap 0.45, Elo-only gap −0.04). Kalshi improves from 0.6810 at
+  T-24 h to 0.6794 at T-30 m; the model ties the T-24 h price because the market also learns things the model
+  does not have (news, scratches, weather).
+- **Leak check:** the announced probable starters equal the actual starters in 99.6% of games, and the drift is the
+  same without the changed ones (0.427). Caveat: the API may overwrite probables after the fact.
+- **Taker round trip (exploratory, after seeing the holdout):** buy at T-24 h ask, sell at T-30 m bid, both taker
+  fees: edge ≥ 1¢ −4.9%, 2¢ −3.9%, 3¢ −2.3%, 5¢ +2.1% [−0.5%, +4.7%] (46 trades). The model calls the direction of
+  the move (+0.9¢ to +4.3¢ after the spread), but two taker fees (~1.75¢ each near 50¢) cost more than the move.
+
+## Lessons (adding to the NBA list)
+
+- **Same pattern in both sports:** the model ties or trails the market at game time, and the day-before market
+  drifts toward the model (NBA 0.20, MLB 0.43). The value of a model is as an early-price signal, not a
+  hold-to-settlement bet.
+- **The binding constraint is execution cost.** The move is 1-4¢; round-trip taker fees are ~3.5¢. Only maker
+  execution (fees ~0.4¢) could capture it, and the NBA simulation showed adverse selection in maker fills.
+- **More data types did not add information.** Statcast duplicated shrunk box-score rates; injury reports
+  duplicated missed-game streaks. Shrinkage toward published stabilisation points did most of the work.
+
 ## Next
 
-- ~~Statcast~~: no gain.
-- Holdout check (plan above).
+- ~~Statcast~~: no gain. ~~Holdout check~~: done (above).
+- Maker simulation of the day-before drift on the 2026 trade tape (exploratory), then live paper trading from
+  opening day 2027 as the real test.
