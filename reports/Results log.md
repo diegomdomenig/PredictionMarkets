@@ -58,6 +58,7 @@ write-up where each claim traces back to a script and an output file. Status as 
 | H12 | YES vs NO side asymmetry (do NO takers do better at the same price?) | No difference. Pre-game 50–80¢: YES −6.9% / NO −6.4% (test), −10.2% / −10.6% (train). The H1b favourite loss is the same whichever contract expresses the bet. | Rejected |
 | R2-H19 | Ties and regulation-time settlement | NFL ties (7, mostly preseason) settle 50/50 ("scalar"); soccer settles on regulation time. 98 scalar markets are excluded from all analyses. | Data check |
 | H13 | **Cross-venue: Kalshi vs Polymarket on the same games** (Dec 1–10 2026, 575 games, 1,123 markets, 490,000 matched minutes) | Prices agree almost exactly. |Kalshi mid − Polymarket| median 0, 90th percentile 1¢, 99th percentile 2¢, both pre-game and in play. Kalshi bid above or ask below Polymarket by more than 3¢: 0% of pre-game minutes and 0.3% of in-play minutes; every in-play episode closed within 2 minutes (fast moves sampled at slightly different times). 1-minute lead-lag: changes move together in the same minute (β = 0.98); Kalshi leads only marginally (β = 0.017 vs 0.002). Accuracy 30 min before the start is the same (Brier 0.1957 Kalshi vs 0.1955 Polymarket). Polymarket charges taker fees on all matched markets. | **No cross-venue arbitrage at 1-minute resolution** |
+| H14 | **Maker side of H1b** (`analysis/h14_maker.py`, 2026-12-12) | (A) Makers who bought US underdogs at 20–50¢ pre-game, after the maker fee: +12.8% [+2.3, +23.2] train, **+6.1% [+0.4, +11.6] test**; makers on favourites −7.0% / −4.7%. (B) Our own simulated one-contract resting orders on the underdog (bid on the 20–50¢ market or offer on the 50–80¢ market), US, test: **about +2–3% with optimistic fills, about −2% to +1% with pessimistic fills** (train +6–9%); long favourite −1.5% to −5.4%. Adverse selection costs about 4 points at T-24 h. Soccer: nothing. | Real for resting liquidity; our share depends on queue position |
 
 ### What this adds up to so far
 
@@ -78,14 +79,53 @@ write-up where each claim traces back to a script and an output file. Status as 
 - **Simple stories do not survive out of sample:** recent form, streaks, rest, order flow, YES vs NO, thin
   markets. Train-period effects of recent results disappeared in 2026.
 
+## H14: being the maker (2026-12-12)
+
+**Setup (part B).**
+- For every settled pre-game market at T0 = 24 h, 6 h and 1 h before the first ESPN play: one contract, bid at
+  best bid + 1¢ (or at the bid if the spread is 1¢) and offer at ask − 1¢ (or at the ask).
+- Resting until the first play; held to settlement; maker fee 0.0175·p(1−p).
+- Optimistic fill = first later trade at our price. Pessimistic fill = first trade through our price.
+- **The median spread is 1¢,** so most of the time we cannot improve the price and would join the back of the
+  queue. For those orders the pessimistic rule is the realistic one.
+
+**US leagues, long the underdog, return per $ (2026 test; train in brackets)**
+
+| T0 | Bid on 20–50¢ team: optimistic / pessimistic | Offer on 50–80¢ team: optimistic / pessimistic | If every order had filled |
+|---|---|---|---|
+| 24 h | +1.8% / −2.0% (+7.6 / +4.1) | **+2.9% [+0.2, +5.6]** / +0.7% (+9.4 / +8.4) | +6.2 to +7.1% |
+| 6 h | +0.5% / +1.1% (+5.9 / +6.2) | +2.1% / +1.0% (+6.9 / +5.5) | +1.9 to +2.3% |
+| 1 h | +2.0% / −1.3% (+8.0 / +8.4) | **+2.5% [+0.1, +5.0]** / +0.9% (+6.8 / +5.5) | +2.2 to +2.7% |
+
+- **The favourite side is the mirror image.** Long the favourite (bid on 50–80¢ or offer on 20–50¢):
+  −1.0% to −5.4% in test, −3.1% to −6.8% in train.
+- **Adverse selection is large far from the start.** At T-24 h every order filling at its price would earn
+  +6–7%, but the orders that actually fill earn +2–3%: fills happen when the price moves against us. By T-1 h,
+  99% of offers fill and the gap almost disappears.
+- **Markouts to the first play are tiny:** +0.3 to +0.5¢ optimistic, −0.3 to −0.8¢ pessimistic. The gain is
+  the settlement bias, not a price move.
+- **By league** (T-1 h, test, optimistic): NCAAMB +7.4% [+2.9, +12.1] (pessimistic +5.6%); NFL +11.5% (wide
+  interval); NBA +2.2%; MLB −0.8%; NHL −1.7%; WNBA −1.3%. MLB, NBA and WNBA were strongly positive in train,
+  so the league pattern is not stable.
+- **Soccer:** nothing in either period.
+- **Practical:** Kalshi rounds fees up per order, so 1-lots pay 1¢ (2% at 50¢). Orders need to be about
+  50+ contracts. Bigger orders fill partially, which this simulation does not model.
+
+**MLB model as a maker** (`models/mlb/maker_sim.py`, exploratory, 2026 already seen)
+- Bid on the model's side at T-24 h, edge ≥ 2¢: optimistic +5.0% [−0.7, +11.3], pessimistic +3.3%
+  [−5.1, +11.4]; markout +1.6¢ / +0.7¢.
+- Edge ≥ 4¢: −3.1% / −12.3%. The T-6 h results are similar, with wide intervals.
+- 2025: markets were mostly not open at T-24 h.
+- Not distinguishable from zero, as in the NBA.
+
 ## Queue: hypotheses not yet tested
 
 - R2-H9: Kalshi taker share as a "betting percentage"; sentiment-driven pre-game moves should reverse by the
   start.
 - R2-H13: end-of-season and tanking effects; R2-H15: promoted teams early in the season; R2-H16: second legs
   of two-legged ties.
-- Maker-side test of H1b/H9 (rest bids on underdogs pre-game): needs a live order-book recorder or paper
-  trading.
+- Maker-side test of H1b/H9: historical part done (H14, details below). The queue-position question needs a
+  live order-book recorder or paper trading.
 - Original plan: H3 (Kalshi parlays/combos), H4 (Polymarket on-chain flow), Novig. H13 should be rerun once
   the Polymarket archive covers more weeks, and at second resolution if a live recorder is added.
 
@@ -94,6 +134,7 @@ write-up where each claim traces back to a script and an output file. Status as 
 | Test | Script | Outputs (`analysis/output/`) |
 |---|---|---|
 | H1 | `analysis/h1_maker_taker.py` | `h1_*_all.csv`, `h1_all.log` |
+| H14 | `analysis/h14_maker.py`, `models/mlb/maker_sim.py` | `h14_*.csv`, `h14_orders.parquet`, `h14.log`, `mlb_maker.log` |
 | H2 | `analysis/h2_late_calibration.py` | `h2_calibration_all.csv` |
 | H5 | `analysis/h5_late_favorite_oos.py` | `h5_*.csv` |
 | H6 | `analysis/h6_game_state.py` | `h6_*.csv` |
