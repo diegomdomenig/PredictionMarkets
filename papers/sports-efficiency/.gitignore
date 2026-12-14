@@ -1,0 +1,7 @@
+work/
+code/__pycache__/
+*.aux
+*.log
+*.out
+*.bbl
+*.blg

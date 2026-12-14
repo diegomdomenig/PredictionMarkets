@@ -1,0 +1,105 @@
+\section{Data and sampling design}\label{sec:data}
+
+The API's rate limits make it impractical to download the full Kalshi history (hundreds of thousands of markets,
+each with candles and trades) from one IP address. We therefore work with an explicit three-stage design and report it in
+full. Table~\ref{tab:sample} summarises it.
+
+\paragraph{Stage 1: universe.} From the series list we select every non-sports series with lifetime volume of at least
+50{,}000 contracts, plus sports series that are not game lines (annual, one-off, weekly or monthly series with at
+least one million contracts). Sports game-winner lines are studied separately with a complete archive
+(Section~\ref{sec:sports}). Series are downloaded in round-robin order across categories, largest first. The download
+stopped, because of the rate budget, after about 30 series per category (73 for Elections and sports). For each
+selected series we keep every settled binary market. For high-frequency series (hourly and daily) we keep only two
+pages of 1{,}000 markets from each of the live and historical endpoints, i.e.\ at most about 4{,}000 of their most
+recent markets. The universe has \nUniverseMarkets{} settled markets in \nUniverseEvents{} events and
+\nUniverseSeries{} series, closing between January 2024 and 12 December 2026. Because Kalshi's listing activity grew
+very fast in 2026, and because high-frequency series are truncated to their most recent markets, only
+\nUniverseTrain{} of these markets had a scheduled end before 2026. The universe is therefore not the population of
+Kalshi markets; it is the recent history of the largest series in each category.
+
+\paragraph{Sports outside game lines.} Kalshi labels many short-dated contracts as sports series that are not
+game-winner lines: game props, quarter spreads and totals, single soccer and tennis matches, short tournaments and,
+in particular, NFL ``pre-packaged'' multi-leg combinations. Of the \nOldSportsMarkets{} sampled sports markets,
+\sharePrePack\% belong to pre-packaged combination series. We keep as \emph{sports futures} only the
+\nSportsFutMarkets{} markets (\nSportsFutEvents{} events) with a scheduled life of at least 30 days that are not
+combinations: championship, award and season-long markets. The other \nShortSportsMarkets{} markets
+(\nShortSportsEvents{} events) form a separate group, ``sports short-dated'', which is excluded from all pooled
+results and reported separately (Section~\ref{sec:pop}).
+
+\paragraph{Stage 2: stratified sample.} We keep markets with lifetime volume of at least 100 contracts
+(\nEligibleMarkets{} markets, \nEligibleEvents{} events), a mild filter that uses information after the decision
+time. The original sample draws events within each series without replacement, with probability increasing in the
+event's scheduled life ($w = 1+\ln(1+\text{life in days})$, the Efraimidis--Spirakis scheme). It takes at most 30
+events per series, at most four randomly chosen markets per event, and about 600 markets per category, assigned
+round-robin across series so that no series dominates a category. Long-lived events are deliberately over-weighted,
+because the long horizons are where the data are thinnest.
+
+\paragraph{Stage 3: top-up of the earlier period.} The original sample contains only \nTrainEventsMain{} events with
+a scheduled end before 2026. After examining results from the original sample, we decided to draw a modest top-up
+of 2024--25 events from the same universe with the same design (at most 25 new events per series). The draw itself
+used no outcome information, but its eligibility rule (\texttt{close\_time} before 2026) did, because markets that
+resolve YES early close early. We make it ex ante by dropping the \nTopupDroppedEvents{} top-up events
+(\nTopupDroppedMarkets{} markets) whose scheduled expiration falls in 2026. The remaining top-up has
+\nTopupEvents{} events (\nTopupMarkets{} markets outside short-dated sports). Candles and full trade tapes were
+fetched for all top-up markets at two requests per second. The analysis sample has \nSampleMarkets{} markets in
+\nSampleEvents{} events.
+
+\begin{table}[t]
+\centering
+\caption{Universe and sample by category and period}\label{tab:sample}
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l r rrrr rrrr}
+\toprule
+& & \multicolumn{4}{c}{Scheduled end in 2024--25} & \multicolumn{4}{c}{Scheduled end in 2026} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}
+Category & Series & Univ.\ events & Events & Markets & w/ trades & Univ.\ events & Events & Markets & w/ trades \\
+\midrule
+\inputtab{tables/tab_sample.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} Period of a market: its ex-ante scheduled end $A$
+(equation~\ref{eq:anchor}). ``Series'' counts the series in the universe. ``Univ.\ events'' counts the events in the
+universe with at least one market traded at least 100 contracts. ``Events'' and ``Markets'' count the stratified
+sample (original draw plus the 2024--25 top-up). ``w/ trades'' counts the sampled markets whose trade tape was
+downloaded. ``Other'' pools Health, World, Social, Transportation, Companies and smaller categories. An event whose
+markets have scheduled ends in both periods is counted in both. Sports game-winner lines are analysed with a complete
+archive in Section~\ref{sec:sports}.
+\end{minipage}
+\end{table}
+
+\paragraph{Prices.} For every sampled market we download hourly candlesticks over its whole life. A candle reports
+the best YES bid and ask at the \emph{end} of the hour. To measure the quote at a decision time $t$, we take the last
+candle whose period ended at or before $t$. The quote is therefore fully known at $t$. We require a two-sided quote
+(bid $>0$, ask $<1$, ask $>$ bid) no older than 2 hours (for horizons under a day) or 24 hours (otherwise), so stale
+one-sided books are dropped. The mid is $m=(\text{bid}+\text{ask})/2$.
+
+\paragraph{Trades.} For a random 35\% of the original sample and for every top-up market, we download the trade tape
+with taker side (\nTradeMarkets{} markets). Tapes are fetched newest-first, five pages of 1{,}000 trades at a time, so
+very active markets are truncated at about 5{,}000 trades. \nTruncShare\% of tapes are truncated. Orders and trades
+before the oldest fetched trade of a truncated tape are dropped wherever the analysis needs the complete flow, and
+truncated tapes are dropped in robustness checks.
+
+\paragraph{Periods.} We compare 2024--25 with 2026, but every period assignment is ex ante: a quote belongs to the
+period of its decision time $t$, a trade to the period of its timestamp, a simulated order to the period of its
+placement, and a market (Table~\ref{tab:sample}) to the period of its scheduled end. An earlier version of this paper
+split markets by \texttt{close\_time}, which is outcome-dependent for the reason documented in
+Section~\ref{sec:leak}; Appendix~\ref{app:deviations} lists this and other changes. Our internal analysis plan called
+the two periods ``training'' and ``test''. Because the 2026 markets had been examined before this paper was written
+and nothing is fitted on the earlier period, we treat the split simply as a comparison of two periods. Because the
+sample is a sample of \emph{events}, every confidence interval comes from a bootstrap that resamples whole events
+(500 replications unless stated), which accounts for the dependence between markets of one event and between
+horizons of one market.
+
+\paragraph{Estimand and weights.} Unless stated otherwise, estimates are unweighted over the sampled quotes or trades.
+The estimand is therefore a typical market in the largest series of each category, with long-lived events
+over-represented by design and with the two periods weighted by their sample sizes rather than by Kalshi activity
+(\shareSampledEarly\% of eligible 2024--25 events are sampled, against \shareSampledLate\% of 2026 events). Because of this,
+we report the two periods separately wherever the comparison matters. As a robustness check we reweight by
+approximate inverse inclusion probabilities. They are first-order probability-proportional-to-size probabilities of
+the life-weighted draw, conditional on the realised number of sampled events per series, combined across the
+original draw and the top-up, times the within-event share of markets drawn. They are relative to the truncated
+universe, not to all of Kalshi, and they are dominated by a few high-frequency series. Trade-based results are
+reported both contract-weighted (the dollar-weighted return of all sampled flow) and with equal weight per event.

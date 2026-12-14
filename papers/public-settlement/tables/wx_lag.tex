@@ -1,0 +1,26 @@
+\begin{tabular}{@{}llrrc@{}}
+\toprule
+ & Window / rule & $n$ & Estimate & 95\% CI \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{(a) NBM release: slope of mid change on model-probability change (2,131 pairs, 270 events)}} \\
+ & $-120$ to $-5$ min (placebo) &  & +0.007 & [$-$0.015, +0.030] \\
+ & 0 to $+15$ min &  & $-$0.004 & [$-$0.010, +0.003] \\
+ & $+15$ to $+60$ min &  & $-$0.006 & [$-$0.019, +0.008] \\
+ & $+60$ to $+180$ min &  & +0.029 & [$-$0.006, +0.064] \\
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{(b) Preliminary CLI: buy the implied bracket at the ask, hold to settlement (\textcent/contract)}} \\
+ & $+2$ min after issuance & 21 & +3.32 & [$-$5.50, +12.84] \\
+ & $+5$ min & 19 & +3.46 & [$-$6.43, +13.34] \\
+ & $+15$ min & 15 & +6.49 & [+1.89, +14.34] \\
+ & $+2$ min, excluding the largest fill & 20 & $-$0.09 & [$-$6.67, +3.68] \\
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{(c) Cross-venue basis: Kalshi taker toward the Polymarket-implied probability (\textcent/contract)}} \\
+ & edge $\geq$ 5\textcent & 520 & +0.10 & [$-$2.57, +2.69] \\
+ & edge $\geq$ 8\textcent & 411 & +0.20 & [$-$3.17, +3.61] \\
+ & edge $\geq$ 12\textcent & 310 & +0.56 & [$-$3.57, +4.65] \\
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{(d) Late longshots: buy YES on 2--10\textcent{} brackets from 16h (\textcent/contract)}} \\
+ & exploratory sample (NY, CHI, MIA, LAX) & 42 & +2.62 & [$-$5.15, +11.48] \\
+ & planned holdout (AUS, DEN)$^{\ast}$ & 20 & $-$6.66 & [$-$6.66, +10.18] \\
+\bottomrule
+\end{tabular}

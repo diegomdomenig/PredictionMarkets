@@ -1,0 +1,96 @@
+\begin{table}[!htbp]
+\centering
+\caption{Exhibits and the scripts that produce them}\label{tab:map}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{ll}
+\toprule
+Exhibit & Script (\texttt{papers/makers-horizon/code/}) \\
+\midrule
+Tables~\ref{tab:sample}, \ref{tab:early}; buffer dispersion & \texttt{s1\_data\_closetime.py} \\
+Figures~\ref{fig:leak}--\ref{fig:heat}; Tables~\ref{tab:leakpaired}--\ref{tab:robust}, \ref{tab:oos} & \texttt{s2\_calibration.py} \\
+Table~\ref{tab:taker}, Figure~\ref{fig:taker} & \texttt{s3\_taker\_carry.py} \\
+Tables~\ref{tab:poprole}--\ref{tab:popcat}, \ref{tab:cells}, \ref{tab:poprolep}--\ref{tab:takerrec}; Figure~\ref{fig:pop} & \texttt{s4\_population.py} \\
+Tables~\ref{tab:sim}, \ref{tab:simsplit}, Figure~\ref{fig:sim} & \texttt{s5\_simulation.py} \\
+Table~\ref{tab:sports} & \texttt{s6\_sports.py} \\
+Tables~\ref{tab:newlist}, \ref{tab:lip}, Figure~\ref{fig:lip}, ladder and bracket statistics & \texttt{s7\_other.py} \\
+Numbers quoted in the text & the script of the exhibit they describe (\texttt{tables/num\_*.tex}) \\
+2024--25 top-up sample; fee history & \texttt{topup.py}; \texttt{fetch\_fee\_changes.py} \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Maker and taker returns by holding price and period of the trade}\label{tab:poprolep}
+\footnotesize
+\begin{tabular}{l ll ll}
+\toprule
+Holding & \multicolumn{2}{c}{Makers (\%)} & \multicolumn{2}{c}{Takers (\%)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+price (\textcent) & 2024--25 & 2026 & 2024--25 & 2026 \\
+\midrule
+\inputtab{tables/tab_pop_role_period.tex}
+\bottomrule
+\end{tabular}
+\par\smallskip\parbox{0.8\textwidth}{\scriptsize \emph{Notes.} As Table~\ref{tab:poprole}, contract-weighted, by the
+year of the trade. Brackets: 95\% event-bootstrap intervals.}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Return (\%) by time to scheduled end and holding price: maker / taker}\label{tab:pophz}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l rrrrrrrr}
+\toprule
+& \multicolumn{8}{c}{Price of the contract held (\textcent)} \\
+\cmidrule(lr){2-9}
+Time to end & $<$5 & 5--15 & 15--30 & 30--50 & 50--70 & 70--85 & 85--95 & 95+ \\
+\midrule
+\inputtab{tables/tab_pop_hz.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\parbox{0.85\textwidth}{\scriptsize \emph{Notes.} Sampled trade tape, both periods. Each cell gives the
+contract-weighted return per dollar held to settlement of makers / takers holding that price, after fees in force.
+``--'': fewer than 10 events.}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Maker returns without truncated tapes}\label{tab:poptrunc}
+\footnotesize
+\begin{tabular}{l rr rr rr}
+\toprule
+& \multicolumn{2}{c}{All maker positions} & \multicolumn{2}{c}{Makers holding NO} & \multicolumn{2}{c}{Makers holding YES} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Time to end & All tapes & Excl.\ truncated & All tapes & Excl.\ truncated & All tapes & Excl.\ truncated \\
+\midrule
+\inputtab{tables/tab_pop_trunc.tex}
+\bottomrule
+\end{tabular}
+\par\smallskip\parbox{0.85\textwidth}{\scriptsize \emph{Notes.} Contract-weighted maker return (\%) per dollar held to
+settlement. A tape is truncated when the market had more trades than the download cap; truncated tapes keep only the
+latest trades and so over-represent trades near expiry (\nTruncShare\% of sampled markets with trades).}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Actual takers: return at the trade price and at the pre-trade mid}\label{tab:takerrec}
+\footnotesize
+\begin{tabular}{l r rr r r r}
+\toprule
+Taker's & & \multicolumn{2}{c}{Taker return (\%)} & Effective & Within 1 day & Median days \\
+\cmidrule(lr){3-4}
+price (\textcent) & Events & Actual & At pre-trade mid & half-spread (\textcent) & of end (\%) & to end \\
+\midrule
+\inputtab{tables/tab_pop_takerrec.tex}
+\bottomrule
+\end{tabular}
+\par\smallskip\parbox{0.9\textwidth}{\scriptsize \emph{Notes.} Taker trades with a fresh quote (at most two hours old)
+before the trade. ``Actual'': after the taker fee in force. ``At pre-trade mid'': the same contracts valued at the
+pre-trade mid, no fee. Effective half-spread: taker price minus pre-trade mid, contract-weighted. Compare the
+favourite side at the mid in Table~\ref{tab:taker}, which buys every favourite at fixed horizons.}
+\end{table}

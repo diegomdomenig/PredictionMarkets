@@ -1,0 +1,680 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{subcaption}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[authoryear,round]{natbib}
+\definecolor{linkblue}{HTML}{1B4F8A}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\hypersetup{pdftitle={Efficient Prices, Costly Trades: Pricing and Liquidity Provision in Sports Prediction Markets},pdfauthor={Diego Domenig}}
+\usepackage{float}
+\usepackage{placeins}
+
+\setstretch{1.12}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\ct}{\textcent}
+\newcommand{\tabfont}{\footnotesize}
+\renewcommand{\floatpagefraction}{0.75}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.08}
+
+\title{Efficient Prices, Costly Trades:\\ Pricing and Liquidity Provision in Sports Prediction Markets\thanks{Data collection, analysis and drafting were assisted by AI tools (Anthropic's Claude). The author is responsible for all content. Every number in the paper is produced by the code in the replication folder from public data; see Appendix~\ref{app:replication}.}}
+\input{../author.tex}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent We study all 23,142 settled game-winner markets in 15 leagues on Kalshi, a CFTC-regulated prediction exchange, from April 2025 to December 2026: 299 million trades and \$28 billion of taker notional, each game matched to ESPN play-by-play. This is a reproducible measurement study whose specification was informed by earlier exploration of the same data. Pre-game mid-prices are well calibrated (Platt slope 1.00 [0.96, 1.05] at the close in 2026 US games), in-play prices absorb scores within seconds, Kalshi and Polymarket agree within 1\ct{} in 90\% of matched minutes, and public-information models of NBA and MLB games do not beat the price. Takers lose 4.2\% per dollar before games and 2.7\% in play; 82\% of their total loss is the taker fee. Dollar-weighted, takers buying 50--80\ct{} favourites before the game lose 10.2\% in 2025 and 6.8\% in 2026, about half through a closing-price premium. That premium sits in the highest-volume games: weighting games equally, the 2026 premium is 0.9\% and not significant, and the loss is mostly fee and spread. Makers beat takers at the same prices by about the fee and spread. We also document data pitfalls, chiefly that Kalshi's close time leaks the outcome.
+\end{abstract}
+
+\medskip
+\noindent\textbf{Keywords:} prediction markets; sports betting; market efficiency; favourite--longshot bias; market microstructure; liquidity provision; Kalshi; Polymarket.
+
+\noindent\textbf{JEL codes:} G14, G13, D84, L83.
+
+\thispagestyle{empty}
+\newpage
+\setcounter{page}{1}
+
+%==========================================================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Sports have become one of the largest categories on regulated prediction exchanges. Kalshi, a CFTC-regulated exchange, lists a binary contract on the winner of nearly every professional and major college game in the United States and in the main European football leagues. Each contract trades in a central limit order book, its full trade history is public, and the exchange's fee is explicit rather than built into the price. Over 2025--26 these markets became large: the game-winner contracts we study turned over \$28 billion in taker notional in twenty months.
+
+This setting is unusually good for testing market efficiency. Every contract pays one dollar or nothing on a verifiable event, a few hours after most of the trading, so prices can be scored against outcomes without a model of risk premia \citep{thaler1988anomalies, moskowitz2021asset}. The order book is anonymous and the tape records which side initiated each trade, so we can ask not only whether prices are right but who gains and who loses, and why. And the same games trade on a second exchange, Polymarket, with a different clientele, fee schedule and settlement technology.
+
+We use the complete trade tape and one-minute quote history of 50,182 Kalshi game-winner markets in 23,142 games (April 2025 to December 2026), match every game to ESPN's schedule and play-by-play, and ask five questions. Are prices efficient before the game and during it? Where is the favourite--longshot bias, the most robust anomaly in betting markets? Who earns the bid--ask spread and the fees, makers or takers? Does a second venue price the same games differently? And can a forecaster using public information beat the market price?
+
+\paragraph{What kind of study this is.} This paper is a measurement study, not the report of a new anomaly. Before it was written, both halves of the sample were analysed in an exploratory project whose dated results log contains 22 hypothesis entries on these markets, plus a scan of ten other Kalshi categories. Several results reported below (the favourite loss, the popular-team and weekday cuts, the YES/NO comparison and the maker returns) were first found there, using both 2025 and 2026 games. Seven logged hypotheses were rejected (late favourites on an elapsed-time and a game-state trigger, stale orders after the whistle, underpriced soccer draws, home/away bias, public covariates, and a stronger longshot bias in thin markets) and two were voided as artefacts of the pitfalls in Section~\ref{sec:pitfalls}. The 2025/2026 split is therefore a way to show stability, not an out-of-sample test, and we do not use the words ``out of sample'' for it. What we add is a complete, reproducible pipeline from the public tape to every number, inference clustered by game, results reported both dollar- and game-weighted, and an honest account of what did and did not hold up.
+
+\paragraph{Main results.} Prices are efficient at the mid. Pre-game mid-prices are calibrated from 24 hours before the start to the first play, in US leagues and in soccer, in both periods: the slope of a logistic recalibration of outcomes on price is 1.00 [0.96, 1.05] at the close in 2026 US games. In play, on a clock defined by the real game state, calibration slopes are within a few percent of one in every phase of the game. Large price jumps that ESPN's score turns out to confirm keep going a little; jumps without a score fade, and jumps against the score reverse. Classifying jumps only with the score known 30 seconds after the jump gives the same picture, and real taker fills 30--120 seconds after a jump do not earn money in any sport, whichever way they trade.
+
+Takers nonetheless lose money in every phase. Before fees they roughly break even (pre-game $-$1.2\% per dollar, in play $-$0.4\%), and after Kalshi's taker fee they lose 4.2\% and 2.7\%. Of the \$834 million that takers lost over the sample, \$682 million (82\%) is the taker fee; before games the fee share is 71\%. The exchange, not the counterparties, is the main earner.
+
+Within this, one price range stands out, and how much it stands out depends on weighting. Dollar-weighted, takers who buy 50--80\ct{} favourites before the game lose 10.2\% [$-$15.8, $-$4.8] per dollar in 2025 games and 6.8\% [$-$10.2, $-$3.5] in 2026 games. A decomposition of every trade shows that about half of this is a premium in the closing pre-game mid ($-$3.4\% [$-$6.5, $-$0.2] of dollars invested in 2026) and the rest is half-spread and fee. But taker money is concentrated: the top 1\% of games carry 18\% of the 2026 favourite notional and 24\% of 2025's. Weighting each game equally, the 2026 closing-mid residual is $-$0.9\% [$-$2.1, +0.3] and the gross taker return $-$1.1\% [$-$2.3, +0.2], so the typical game shows no significant premium, and the favourite buyer's loss is mostly the fee and spread. In 2025 the premium is significant under both weightings ($-$6.6\% dollar-, $-$3.0\% game-weighted). Dropping the top 1\% of games removes most of the dollar-weighted residual in both years. The loss is not monotone in price either: it is largest at 55--70\ct, and 40--45\ct{} underdogs also lose. We read this as a small premium on favourites that is visible mainly in the largest games and in 2025, not as a robust mispricing.
+
+Liquidity providers do better than takers, but not because of the role as such. At the same price band, maker-held and taker-held positions have nearly the same gross return; makers come out ahead by roughly the fee difference and the half-spread. A simulated new maker posting one-contract orders on the underdog earns about zero after realistic fills and Kalshi's per-order fee rounding. Team popularity, which looked like the natural explanation for the premium, is fragile: the 2026 difference between popular and other favourites depends on how popularity is ranked and reverses sign in 2025.
+
+Kalshi and Polymarket price the same 631 games almost identically: the median absolute gap between the Kalshi mid and the Polymarket price is zero and the 99th percentile is 2\ct. Apparent arbitrage of more than 3\ct{} occurs in 0.09\% of matched minutes. Finally, two forecasting models built from public data (team and player ratings, rest, injuries, starting pitchers and lineups) do not beat the price at game time, and rules that bet the models' picks at the day-before price did not pay in the holdouts whose plans were committed to the project's repository before the results were computed. The day-before NBA price moves toward the NBA model, by 22\% of the gap, but not toward an Elo-only forecast; the larger MLB figure is probably inflated by look-ahead in the pitcher data.
+
+\paragraph{Measurement pitfalls.} Several apparent results reversed when we measured them carefully, and we document the traps. Kalshi closes a game market after the final whistle, with a lag of 2 to 26 minutes (median by league) that depends on how the game ends. On a clock that counts ``minutes before close'', which games are still open with a two-sided book depends on the result, so late-game prices look far too compressed (a calibration slope of 2.0 two minutes ``before the end'') and buying late favourites appears to earn 3.2\% [2.1, 4.3]. On clocks fixed in advance or tied to the game state the slope is close to one and the same trade loses 1.2--1.8\%. ESPN's play-by-play lists only goals that stood, so an event study built on ESPN's scoring plays silently drops disallowed goals. And late in games the book is often one-sided, so the ``latest two-sided quote'' can be half an hour old.
+
+\paragraph{Related literature.} The favourite--longshot bias, in which bets on longshots return less per dollar than bets on favourites, is the best documented anomaly in betting markets \citep{thaler1988anomalies, snowberg2010explaining, ottaviani2008favorite}. \citet{snowberg2010explaining} attribute it in horse racing to misperception of small probabilities rather than to risk-love, and \citet{smith2006market} find it much weaker on a person-to-person betting exchange than with bookmakers. Closest to us, \citet{burgi2026makers} study Kalshi across all categories until April 2025: contracts under 10\ct{} lose over 60\%, contracts above 50\ct{} earn small positive returns, and makers lose less than takers ($-$12.0\% against $-$31.5\% in the CESifo version; the GWU working-paper version reports $-$9.6\% for makers). Their sample ends just as sports trading on Kalshi began to grow. In the main Kalshi sports markets extreme longshots still lose, but in the 20--80\ct{} range the dollar-weighted pattern tilts the other way, which has precedents in baseball betting \citep{woodland1994market}. \citet{levitt2004gambling} shows that bookmakers shade prices against the teams bettors prefer, and \citet{avery1999identifying} that sentiment toward well-known teams moves NFL point spreads during the week. Our evidence for a popular-team channel on Kalshi is weak.
+
+A second literature asks whether betting prices are efficient. \citet{gandar1988testing} cannot reject statistical efficiency in NFL point spreads but find profitable betting rules. \citet{moskowitz2021asset} finds momentum in sports-betting prices from open to close that reverses at settlement but is too small to trade. \citet{angelini2019efficiency} find most European football betting markets efficient. In play, \citet{croxson2014information} show that Betfair soccer prices update ``swiftly and fully'' after goals, while \citet{choi2014surprise} find underreaction to goals in general and overreaction to surprising ones. Our jump analysis covers 225,065 in-play jumps in nine sports, uses a trigger built from the market rather than from ESPN's timestamps, and distinguishes an ex-post description from what a trader could have known.
+
+A third literature studies prediction markets as forecasters \citep{wolfers2004prediction, manski2006interpreting, page2013prediction, rothschild2016trading}. \citet{page2013prediction} find markets well calibrated close to expiry but biased far from it. Two recent preprints study Kalshi calibration directly: \citet{le2026decomposing} finds sports markets on Kalshi near-calibrated up to about two days before resolution and compressed toward 50\% at horizons beyond a month; \citet{moshrefi2026prices} reports step-like calibration in the last ten minutes before settlement of Kalshi moneyline markets. Our close-time result suggests caution in reading late-game calibration measured from settlement or close timestamps. On cross-venue pricing, \citet{gebele2026semantic} find that equivalent events listed on several platforms differ in price by 2--4\% on average. For sports games, where the contract definition is unambiguous, we find gaps an order of magnitude smaller.
+
+Finally, the decomposition of trading costs into a spread and an adverse-selection component follows the microstructure literature \citep{glosten1985bid, kyle1985continuous}. Kalshi charges makers a quarter of the taker fee, a make/take schedule of the kind studied by \citet{foucault2013liquidity}; \citet{malinova2015subsidizing} show that when such fees change, quotes adjust so that takers' all-in costs are little changed. Our maker--taker comparison is in that spirit: what separates the two roles at a given price is mainly the fee and the spread. The forecast comparison uses the encompassing regression of \citet{fair1990comparing}.
+
+Our contributions are, first, scale and matching: the complete tape of a large modern sports exchange, matched to game state, with inference clustered by game and every result shown separately for 2025 and 2026. Second, a decomposition that separates a small, weighting-dependent mispricing at the mid from the much larger and robust cost of trading. Third, a set of measurement pitfalls specific to exchange data, each of which turns an efficient market into an apparently profitable one.
+
+The rest of the paper is organised as follows. Section~\ref{sec:background} describes Kalshi's game markets, Section~\ref{sec:data} the data and Section~\ref{sec:method} the methods. Section~\ref{sec:results} presents the results, Section~\ref{sec:pitfalls} the measurement pitfalls and Section~\ref{sec:robust} robustness checks. Section~\ref{sec:discussion} discusses the economics and Section~\ref{sec:conclusion} concludes.
+
+%==========================================================================================================
+\section{Institutional background}
+\label{sec:background}
+
+\paragraph{Contracts.} For each game Kalshi lists one binary market per team (``Will Boston win?'') and, in soccer, a third market for a draw. A YES contract pays \$1 if the event happens and nothing otherwise; a NO contract pays the complement. Prices are quoted in cents between 1\ct{} and 99\ct. Buying NO at price $q$ is economically identical to selling YES at $1-q$, so every trade has a YES side and a NO side, and the two team markets of a US game are near mirror images. Soccer markets settle on the result after regulation time (including stoppage time). Markets that did not settle to yes or no, such as the rare NFL ties, are excluded.
+
+\paragraph{Trading.} Each market has a central limit order book with price-time priority. A trade occurs when an incoming order (the \emph{taker}) crosses a resting limit order (the \emph{maker}). Kalshi's public trade feed records, for every fill, its time to the microsecond, price, size and which side the taker bought. Markets open between a few hours and a few days before the game (in MLB, less than a day before first pitch in 2025) and stay open during play. Kalshi closes a market once the outcome is determined, which for a game market is shortly after the final whistle; this close time is recorded as \texttt{close\_time}. A separately recorded \texttt{expected\_expiration\_time} is fixed when the market is listed.
+
+\paragraph{Fees.} Kalshi charges takers $0.07\,C\,p(1-p)$ dollars for an order of $C$ contracts at price $p$, rounded up, which is 1.75\ct{} per contract at 50\ct{} and 0.33\ct{} at 95\ct{} \citep{burgi2026makers, kalshi2026docs}. On series flagged for maker fees, which include all the main sports series in our sample except MLS and the Europa League, makers pay $0.0175\,C\,p(1-p)$, a quarter of the taker rate. We do not observe when maker fees began on each series, so maker returns are computed with the maker fee throughout, which makes them conservative. Kalshi's series metadata in December 2026 shows a fee multiplier of 0.5 for MLB game markets; we do not observe when it took effect and apply the standard rate throughout, with a robustness check. We ignore rounding in trade-level returns, where it adds less than 0.01\% to dollar-weighted costs (Section~\ref{sec:robust}), but not in the one-contract maker simulation, where it matters (Section~\ref{sec:makers}).
+
+\paragraph{Polymarket.} Polymarket runs a crypto-settled central limit order book. Its US-game ``moneyline'' markets have one contract per team; its soccer markets have three Yes/No markets. The market metadata in our sample flags taker fees on every matched sports market.
+
+%==========================================================================================================
+\section{Data}
+\label{sec:data}
+
+\paragraph{Kalshi.} We downloaded every settled game-winner market in the 15 leagues listed in Table~\ref{tab:sample} from Kalshi's public REST API (\texttt{trade-api/v2}, including the historical endpoints): market metadata, every trade, and one-minute candlesticks of the best bid and ask. Candles are written only for minutes in which the book or the tape changed: in more than 99.99\% of gaps between candles the next candle opens where the previous one closed. The prevailing quote at time $t$ is therefore the close of the latest candle at or before $t$, whatever its age, and it is usable if the book was two-sided (a bid above 0 and an ask below \$1).
+
+\paragraph{ESPN.} We matched every Kalshi event to ESPN's schedule by date and team names, assigning games one-to-one so that doubleheaders are not confused. For each matched game we have ESPN's scheduled start, final score and play-by-play with wall-clock timestamps, period and game clock. We define the game window as the time from the first to the last ESPN play. Of 23,720 Kalshi events, 23,142 are settled, matched, have play-by-play and start before 12 December 2026, which is our sample cut-off. Where both exist, the Kalshi winner agrees with ESPN's final score in 99.9\% of markets (Table~\ref{tab:sample}). Returns always use Kalshi's own settlement.
+
+\paragraph{Polymarket.} We archived daily snapshots of Polymarket market metadata and one-minute price histories for every outcome token. Polymarket's history is a single price per minute, with no bid or ask. The archive covers 1 to 13 December 2026; after matching, 1,351 Kalshi markets in 631 games have both prices (Section~\ref{sec:xv}).
+
+\paragraph{Model data.} The NBA and MLB models of Section~\ref{sec:models} use team and player game logs from \texttt{stats.nba.com}, the NBA's official injury reports, and box scores, probable pitchers and lineups from the MLB Stats API, each going back many seasons before Kalshi listed game markets.
+
+\paragraph{Sample split.} Every result is reported separately for games before 1 January 2026 (8,058 games; ``2025'' or ``before 2026'' in tables) and games in 2026 (15,084 games; ``2026''). Both periods were examined in the exploratory project that preceded this paper, and its results log recorded the main pre-game findings with numbers for both periods. The split shows whether a result is stable across two periods of a fast-growing market; it is not an out-of-sample test, and 2026 informed the specification we report. The model comparisons of Section~\ref{sec:models} have their own validation and holdout seasons, described there.
+
+\begin{table}[!tbp]
+\centering
+\caption{Sample by league}
+\label{tab:sample}
+\tabfont
+\setlength{\tabcolsep}{4pt}
+\input{tables/tab_sample.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Events listed: Kalshi game events in the series. Sample games: settled, matched to ESPN, with play-by-play, start before 12 Dec 2026. Pre-2026: games starting before 1 Jan 2026; 2026: games in 2026. Trades and notional cover all trades in sample games; notional is contracts times the price paid by the taker. Pre-game share: share of notional traded before the first ESPN play. ESPN agree: share of team markets whose Kalshi result matches ESPN's final score (draws excluded). First game: first game in the sample; the last game in every league is in October--December 2026.
+\end{minipage}
+\end{table}
+
+%==========================================================================================================
+\section{Methodology}
+\label{sec:method}
+
+\paragraph{Returns.} Each trade is two positions. The taker buys one side (YES or NO) at price $p$ and the maker the other side at $1-p$. For a group of positions $i$ with $n_i$ contracts, price $p_i$ and payoff $y_i\in\{0,1\}$, the return per dollar invested, held to settlement, is
+\begin{equation}
+r \;=\; \frac{\sum_i n_i\,(y_i - p_i - f_i)}{\sum_i n_i\,p_i}, \qquad f_i = \phi\, p_i(1-p_i),
+\label{eq:ret}
+\end{equation}
+with $\phi = 0.07$ for takers and $0.0175$ for makers (``net''), or $\phi = 0$ (``gross''). Returns are dollar-weighted unless stated otherwise. We classify every trade by the price of the side the taker bought, in four bands: 1--20\ct, 20--50\ct, 50--80\ct{} and 80--99\ct{} (each band includes its lower edge). Because a few large games carry much of the money, we also report the main pre-game results with equal weight per game: each game's return is computed over its own trades and the games are averaged. We also classify it by phase: \emph{pre-game} (before the first ESPN play), \emph{in play} (first to last play) and \emph{post} (after the last play, while the market is still open).
+
+\paragraph{Decomposition.} For a pre-game taker trade at price $p$, let $m_0$ be the mid of the side bought just before the trade (prevailing one-minute quote), $m_T$ the closing pre-game mid one second before the first play, and $y$ the payoff. Then
+\begin{equation}
+y - p - f \;=\; \underbrace{(m_0 - p)}_{\text{half-spread}} \;+\; \underbrace{(m_T - m_0)}_{\text{pre-game drift}} \;+\; \underbrace{(y - m_T)}_{\text{closing-mid residual}} \;-\; f .
+\label{eq:decomp}
+\end{equation}
+The half-spread is the cost of immediacy and the drift is the price impact or information in the trade. The closing-mid residual measures whether the closing price was biased in the direction the taker bet, weighted by where takers trade. We aggregate each term contract-weighted and divide by dollars invested. Trades for which the book was one-sided at $m_0$ or $m_T$ are excluded from the decomposition; the decomposition covers 88--99\% of contracts, depending on band and period.
+
+\paragraph{Calibration.} At fixed points in time we take the prevailing mid $m$ of every market and fit the logistic recalibration of \citet{cox1958two}, often called Platt scaling,
+\begin{equation}
+\Pr(y=1) \;=\; \Lambda\big(a + b\,\mathrm{logit}(m)\big).
+\label{eq:platt}
+\end{equation}
+A calibrated market has $b=1$. A slope $b>1$ means prices are too compressed toward 50\% (favourites underpriced), and $b<1$ means they are too extreme. In two-way US games the two team markets are near mirror images, which pins $a$ close to zero by construction, so we focus on $b$. We also report binned calibration curves (outcome minus mid by 5\ct{} bins) and, for subgroups, the mean residual $y-m$ in cents. To test whether a public covariate $x$ predicts outcomes beyond the price, we add $c\,z$ to (\ref{eq:platt}), with $z$ the standardised covariate.
+
+\paragraph{Pre-game horizons and game-state clock.} Pre-game snapshots are taken at fixed times before the first ESPN play: 24 h, 12 h, 6 h, 2 h, 1 h, 30, 10 and 2 minutes, and the close (1 s before the first play). In play, we measure time by the real game state. For US sports we use the share of regulation elapsed, computed from period and game clock (innings in MLB); for soccer we use the kickoff and second-half timestamps. We take snapshots at the first play at which 25\%, 50\%, 75\% and 90\% of regulation has elapsed. Section~\ref{sec:pitfalls} contrasts this with clocks anchored on the market's close time.
+
+\paragraph{In-play jumps.} We define news events from the market alone, as a live trader would see them. We collapse in-play trades to one-second bars and call a jump the first second in which a market trades at least 8\ct{} away from its own volume-weighted price over the window from 180 to 60 seconds earlier, with at most one jump per market every ten minutes. We then classify jumps with ESPN's score, not with ESPN's timestamps. Let $v$ be the score margin of the team the market is on (or minus the absolute margin for a draw market), read from the latest ESPN play 60 seconds before and 180 seconds after the jump. A jump is \emph{confirmed} if $v$ moved in the jump's direction, \emph{contradicted} if it moved against it, and \emph{unconfirmed} if it did not move. A goal or basket that is scored and then disallowed leaves $v$ unchanged, so the jump it causes is unconfirmed; a contradicted jump is one after which the other team scored, or one whose direction was mislabelled (a one-second bar's direction is set by whichever of its high and low lies further from the reference). This \emph{ex-post} classification uses information up to three minutes after the jump. We use it only to describe price paths, and measure drift only after its window closes (from +180 to +600 seconds). For questions a trader could act on we use an \emph{early} classification from the score 30 seconds after the jump, with drift and taker fills measured from +30 seconds on, and unconditional taker fills. Even the early classification is optimistic for real time, because ESPN timestamps record when a play happened, not when the feed published it. Taker fills in the trigger second itself are excluded from all fill-based returns, since they define the jump.
+
+\paragraph{Maker simulation.} At 24 h, 6 h and 1 h before the first play we read the prevailing quote of every two-sided market and post one-contract limit orders on both sides, at or near the best quote. Orders rest until the first play. An order fills \emph{optimistically} at the first later trade at its price or through it (worse for the taker than the order's price), ignoring the queue ahead of it. It fills \emph{pessimistically} only when a later trade goes strictly through its price, which guarantees execution regardless of queue position. Filled orders are held to settlement and pay the maker fee, modelled both as $0.0175\,p(1-p)$ and as Kalshi actually charges a one-contract order, rounded up to 1\ct. Posting times are anchored on the first ESPN play, which can fall after the scheduled start (for example in MLB rain delays); this matters only for the simulation, not for calibration. Comparing the return of filled orders with the return every order would have earned had it filled measures adverse selection.
+
+\paragraph{Inference.} All trades and quotes in a game share one outcome, so all confidence intervals are 95\% percentile intervals from a bootstrap that resamples games (1,000 draws for returns, 300 for logistic fits). We report effect sizes with intervals, not significance stars. For the four price bands in each phase and period, Appendix Table~\ref{tab:bandtests} gives Holm-adjusted bootstrap $p$-values for two nulls: net return zero (which the fee alone can reject) and gross return zero (the relevant null for a mispricing). The Holm family covers only those eight bands per period; it does not correct for the larger number of hypotheses examined in the exploratory project, so all $p$-values should be read as descriptive. The subgroup comparisons of Section~\ref{sec:fav} are exploratory.
+
+%==========================================================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Who wins and who loses}
+\label{sec:pnl}
+
+Table~\ref{tab:returns} reports taker returns by phase and price band, and Figure~\ref{fig:buckets} shows them in 5\ct{} buckets. Three facts stand out.
+
+First, before fees takers come close to breaking even. Pooled over all bands, the gross taker return is $-$1.2\% [$-$2.6, +0.2] before the game and $-$0.4\% [$-$0.8, +0.1] in play. After the fee it is $-$4.2\% [$-$5.6, $-$2.8] and $-$2.7\% [$-$3.1, $-$2.2]. Over the whole sample, takers paid \$682 million in fees and lost a further \$152 million to makers before fees; 82\% of their total loss is the fee (71\% before games, where the gross loss is relatively larger). If every maker had paid the maker fee throughout, makers would have paid \$171 million, slightly more than their gross gain. Maker fees were not charged on all series and dates, so this is an upper bound. The exchange is the largest net earner.
+
+Second, extreme longshots lose heavily before the game: takers buying contracts under 20\ct{} lose 37.5\% [$-$61.5, $-$11.1] in 2025 and 21.3\% [$-$39.1, $-$0.1] in 2026 after fees, on small volume (\$108 million); after the Holm adjustment the 2026 loss is not significant ($p=0.10$ for net, 0.37 for gross; Appendix Table~\ref{tab:bandtests}). This is the classic favourite--longshot bias.
+
+Third, in the 20--80\ct{} range, where 86\% of pre-game money trades, the dollar-weighted pattern tilts the other way. Buying 50--80\ct{} favourites before the game loses 10.2\% [$-$15.8, $-$4.8] in 2025 and 6.8\% [$-$10.2, $-$3.5] in 2026. Against the net-zero null the Holm-adjusted $p$-values are 0.008 and below 0.001; against the gross-zero null, which is the relevant one for a mispricing, they are 0.06 and 0.04. Buying 20--50\ct{} underdogs earns +6.4\% and +1.5\%, with intervals that include zero. The pattern within the favourite band is not monotone (Figure~\ref{fig:buckets}): losses beyond the fee are concentrated at 55--70\ct, while 30--40\ct{} underdogs gain and 40--45\ct{} underdogs lose ($-$8.5\% in 2026). In play the band pattern is flat: no band loses much more than the fee, with the exception of 50--80\ct{} favourites in 2025 ($-$5.5\%).
+
+\begin{table}[!tbp]
+\centering
+\caption{Taker returns by phase and price band}
+\label{tab:returns}
+\tabfont
+\setlength{\tabcolsep}{2.5pt}
+\input{tables/tab_returns_band.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Return per dollar invested, held to settlement, in percent (equation \ref{eq:ret}), by the price of the side the taker bought. Net: after the taker fee $0.07\,p(1-p)$ per contract. Pre-game: before the first ESPN play; in play: between the first and last ESPN play. Notional is in millions of dollars, both periods. 95\% intervals in brackets from a bootstrap over games. Bands include their lower edge; prices run from 1 to 99\ct. Holm-adjusted $p$-values are in Appendix Table~\ref{tab:bandtests}.
+\end{minipage}
+\end{table}
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_returns_bucket.pdf}
+\caption{Taker returns by price paid. Return per dollar after the taker fee, held to settlement, by 5\ct{} bucket of the price of the side the taker bought; pre-game (left) and in play (right), games before 2026 (filled circles) and in 2026 (open squares). Bars are 95\% intervals from a bootstrap over games, clipped at the axis limits. Pre-game, the 5--10\ct{} bucket and the 55--70\ct{} buckets lose clearly more than the fee in both periods, the 30--40\ct{} buckets gain and the 40--45\ct{} bucket loses, so the pattern is not monotone in price; single buckets are imprecise. In play, every bucket loses about the fee.}
+\label{fig:buckets}
+\end{figure}
+
+\subsection{Pre-game prices are calibrated at the mid}
+\label{sec:calib}
+
+Figure~\ref{fig:calibration} and Table~\ref{tab:platt} show that the pre-game mid is a well-calibrated probability. In US leagues the Platt slope is between 0.96 and 1.04 at every horizon from 24 hours to the close, in both periods, and every interval contains one. In 2026 soccer games the slope is 0.98--1.00. In 2025 soccer games it is 1.09--1.14, with interval lower bounds between 0.97 and 1.01, so the evidence of compressed soccer prices is marginal, and it does not recur in 2026. The binned calibration curve at the close (Figure~\ref{fig:calibration}a) stays within 4 percentage points of the diagonal in every bin. The deviations have one recognisable shape: in 2025 the bins just below 50\ct{} lie above the diagonal and those just above it lie below, which is the mirror-image signature of the favourite premium studied in Section~\ref{sec:fav}. In 2026 the deviations are smaller and of mixed sign. Bins are not independent, since the two markets of a US game fall in mirrored bins. A slope of one does not rule out a premium of a cent or two in part of the price range, which is the subject of the next section.
+
+Prices become more accurate as the game approaches, but by little. On a balanced panel of markets quoted at every horizon, the Brier score of US prices falls by 1.4\% between 24 hours before the start and the close, most of it in the first 18 hours (Figure~\ref{fig:calibration}c). Soccer prices improve by 0.4\%. Most of the information is in the price a day ahead.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_calibration.pdf}
+\caption{Pre-game calibration. (a) Outcome minus the closing pre-game mid, in percentage points, by 5\ct{} bin of the mid, all leagues; bars are 95\% intervals from a bootstrap over games. (b) Slope $b$ of the Platt recalibration $\Pr(y=1)=\Lambda(a+b\,\mathrm{logit}\,m)$ at each horizon before the first play; $b=1$ is perfect calibration, $b>1$ means prices too compressed toward 50\%. Filled markers are games before 2026, open markers 2026. (c) Change in the Brier score relative to 24 hours before the start, on a balanced panel of 31,888 US and 11,517 soccer markets quoted at every horizon.}
+\label{fig:calibration}
+\end{figure}
+
+\begin{table}[!tbp]
+\centering
+\caption{Calibration of the pre-game mid by horizon}
+\label{tab:platt}
+\tabfont
+\input{tables/tab_platt.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Platt slope $b$ from the logistic regression of the outcome on the logit of the prevailing mid at each time before the first ESPN play, one observation per market with a two-sided book; 95\% intervals from 300 bootstrap draws over games. ``Close'' is one second before the first play. Brier: mean squared error of the mid. The number of games varies with how many markets were listed and two-sided at each horizon.
+\end{minipage}
+\end{table}
+
+\subsection{The moderate-favourite loss and how much it depends on weighting}
+\label{sec:fav}
+
+The calibration slope summarises the whole price range, and a slope of one is compatible with a small premium on favourites. Table~\ref{tab:fav} examines the dollar-weighted 50--80\ct{} taker loss from several angles. It is about the same at every distance from the start: $-$10.0\% to $-$10.4\% in 2025 and $-$5.9\% to $-$7.2\% in 2026, from more than a day before to the last hour. It is similar for YES and NO contracts, although NO contracts carry little of the money (\$144 million of 2026 notional against \$2,060 million for YES), and similar for one-lot and thousand-lot trades. It is concentrated in US leagues ($-$7.0\% [$-$11.2, $-$3.4] in 2026); in soccer it is $-$5.2\% with an interval that includes zero.
+
+\begin{table}[!tbp]
+\centering
+\caption{Pre-game taker returns on moderate favourites (50--80\ct), dollar-weighted}
+\label{tab:fav}
+\tabfont
+\setlength{\tabcolsep}{5pt}
+\input{tables/tab_fav_detail.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Return per dollar after the taker fee, held to settlement, in percent, for pre-game taker trades in which the side bought was priced 50--80\ct; 95\% intervals from a bootstrap over games. \$m: 2026 notional in millions. Rows with fewer than 30 games are omitted. The YES and NO rows mostly cover the same games, whose outcomes are shared.
+\end{minipage}
+\end{table}
+
+\paragraph{Decomposition.} Figure~\ref{fig:decomp} and Appendix Table~\ref{tab:decompfull} split each band's taker return into the four terms of equation (\ref{eq:decomp}). For 50--80\ct{} favourites in 2026 the half-spread costs 1.0\% of the dollars invested, the price drifts 0.4\% in the taker's favour before the start, the closing mid overprices the favourite by 3.4\% [0.2, 6.5], and the fee costs 2.7\%. In 2025 the closing-mid residual is 6.6\%. Dollar-weighted, roughly half of the favourite buyers' loss is a bias in the closing price and half is the cost of trading. The 20--50\ct{} band is the mirror image: a closing-mid residual of +6.3\% in 2026 and +11.1\% in 2025, with intervals that include zero, which the fee and spread mostly offset.
+
+\paragraph{Weighting and concentration.} Dollar weighting lets a few games dominate. Table~\ref{tab:favw} shows that the top 1\% of games carry 18\% of the 2026 favourite-band notional and 24\% of the 2025 notional, and the top 5\% carry 42\% and 61\%; the effective number of games is about 2,000 in 2026 and 640 in 2025, not 13,000 and 7,000. Weighting each game equally changes the picture. The 2026 closing-mid residual falls from $-$3.4\% to $-$0.9\% [$-$2.1, +0.3], and the gross taker return from $-$4.0\% to $-$1.1\% [$-$2.3, +0.2]; the net loss of $-$3.7\% is then mostly the fee (2.6\%), with a half-spread of 1.9\% largely offset by drift in the taker's favour after the trade (Appendix Table~\ref{tab:decompfull}). In 2025 the residual remains significant with equal weights ($-$3.0\% [$-$4.6, $-$1.3]). Dropping the top 1\% of games by notional shrinks the dollar-weighted residual to $-$1.2\% in 2026 and $-$1.8\% in 2025, both with intervals that include zero; dropping the top 5\% leaves $-$1.0\% in 2026 but $-$4.3\% [$-$8.3, $-$0.3] in 2025. Across quintiles of a game's total pre-game notional, the gross favourite return is close to zero in the smallest games and most negative in the largest ($-$4.4\% in 2026, $-$7.9\% in 2025), but the difference between the top and bottom quintile has an interval that includes zero in both periods. For underdogs the weighting matters even more: game-weighted, takers buying 20--50\ct{} underdogs lose 7.4\% net in both periods, and their dollar-weighted gains come from a few large games.
+
+The band edges matter too (Appendix Table~\ref{tab:decompfull} and work file \texttt{rev\_fav\_sens.csv}). The game-weighted 2026 residual is $-$2.3\% [$-$3.6, $-$0.8] for 55--70\ct{} favourites but indistinguishable from zero for 50--65\ct{} and 65--80\ct. The 55--70\ct{} range was identified by looking at the data, so this is not a test. Taken together, the evidence supports a premium on favourites of about 1--4\ct{} in the largest games, clearly present in 2025 and weaker in 2026, rather than a uniform mispricing of the favourite band.
+
+\begin{table}[!tbp]
+\centering
+\caption{The favourite premium under dollar and game weights}
+\label{tab:favw}
+\tabfont
+\setlength{\tabcolsep}{4pt}
+\input{tables/tab_fav_weighting.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Pre-game taker trades with a two-sided book before the trade and at the close (the decomposition sample). Dollar-weighted: sum over trades divided by dollars invested. Game-weighted: each game's ratio, averaged over games. Net: after the taker fee. Gross: before it. Residual: payoff minus the closing pre-game mid. Effective number of games: $(\sum_g w_g)^2/\sum_g w_g^2$ with $w_g$ the game's notional in the band. Top $k$\% dropped: games ranked by their notional in the band. Quintiles: by the game's total pre-game taker notional in all bands. 95\% intervals from a bootstrap over games; for the quintile difference, games are resampled within each quintile.
+\end{minipage}
+\end{table}
+
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_decomp.pdf}
+\caption{Where pre-game takers' money goes, dollar-weighted. Each band's return per dollar (diamonds) split into the half-spread paid, the drift of the mid between the trade and the start, the closing-mid residual (payoff minus the closing mid, with its 95\% interval from a bootstrap over games) and the taker fee. Dollar-weighted, favourites (50--80\ct) lose through a closing-price premium of roughly the same size as the cost of trading; with equal weight per game the 2026 premium is not significant (Table~\ref{tab:favw}).}
+\label{fig:decomp}
+\end{figure}
+
+\paragraph{Information in taker flow.} The pre-game drift is small and almost always positive: prices move a fraction of a cent toward takers after they trade. Trades of 1,000 contracts or more are followed by a move of 0.24\ct{} in five minutes and 0.38\ct{} by the start, against 0.05--0.07\ct{} for trades under ten contracts (Appendix Table~\ref{tab:markouts}). Pre-game taker flow is mildly informed, not noise that reverts, and there is no short-horizon reversal to trade on.
+
+\paragraph{Popular teams.} A natural explanation for a premium concentrated in large games is demand from fans of popular teams, as in bookmaker markets \citep{levitt2004gambling, avery1999identifying}. The evidence on Kalshi is fragile (Table~\ref{tab:popular}). Ranking teams by their total pre-game contracts in 2025 games, favourites among the top 20\% were priced 2.1\ct{} too high at the 2026 close and other favourites 0.1\ct; the difference, with a bootstrap over games, is $-$2.0\ct{} [$-$3.7, $-$0.3], and it survives a control for the team's 2025 win rate and the price. But ranking teams by contracts per game instead of in total (which removes the advantage of teams that played more games on Kalshi) gives $-$0.9\ct{} [$-$2.7, +1.0]. In 2025, with the ranking computed on the same games, popular favourites were priced \emph{better} than others (+2.6\ct{} [0.1, 5.1]), and popular underdogs did better than other underdogs. A popular-team premium that reverses between periods and depends on the ranking is not a reliable mechanism. Other subgroups (Appendix Table~\ref{tab:subgroups}) show no difference between home and away favourites and no trend across spread terciles; a weekday--weekend difference is one of a dozen exploratory cuts and we do not interpret it. Soccer team markets show no residual, and soccer draw markets are priced fairly at the close ($-$0.35\ct{} [$-$1.70, 0.93]).
+
+\begin{table}[!tbp]
+\centering
+\caption{Popular teams: closing pre-game mid residuals, US leagues}
+\label{tab:popular}
+\tabfont
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{\input{tables/tab_popular.tex}}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Mean outcome minus closing pre-game mid, in cents, team markets. Popular: top 20\% of teams in their league by pre-game contracts traded in 2025 games, in total or per game. For 2026 games the ranking is out of period; for 2025 games it is computed on the same games. Markets: popular / other. Difference: popular minus other, 95\% interval from a bootstrap over games. Regression: coefficient on the popular-team indicator in an OLS of the residual on the indicator, the team's 2025 win rate and the mid, 2026 favourites with a 2025 record (500 bootstrap draws over games).
+\end{minipage}
+\end{table}
+
+\subsection{Makers and takers at the same prices}
+\label{sec:makers}
+
+If favourite buyers overpay, someone sells them the favourite. But the maker side of a pre-game trade is, by construction, the taker side of the complementary price band, so maker returns by band carry no independent information about the role. The informative comparison holds the band fixed and changes the role: positions in, say, 20--50\ct{} underdogs that were bought by takers against positions in 20--50\ct{} underdogs that were acquired by makers. Table~\ref{tab:roleband} and Figure~\ref{fig:maker}a report it. Dollar-weighted and before fees, the two roles earn about the same in each band. In 2026, taker-held underdogs (20--50\ct) earn +5.7\% gross and maker-held underdogs +6.2\%; taker-held favourites earn $-$4.1\% and maker-held favourites $-$3.5\%. After fees, makers are ahead by about the difference between the taker and maker fee plus a little spread: +5.2\% against +1.5\% on underdogs, $-$4.2\% against $-$6.8\% on favourites. With equal weight per game, the gross gap between the roles is 2--4 points in the 20--80\ct{} bands, the order of the quoted spread that separates a taker's price from a maker's. The premium, where there is one, goes to whoever holds the underdog; what makers earn beyond takers is the fee they do not pay and the spread they do not cross.
+
+\begin{table}[!tbp]
+\centering
+\caption{Same price, different role: pre-game returns of taker- and maker-held positions}
+\label{tab:roleband}
+\tabfont
+\setlength{\tabcolsep}{2pt}
+\resizebox{\linewidth}{!}{\input{tables/tab_role_band.tex}}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Pre-game trades, all leagues. Side held: price band of the side the position holds (the side the taker bought, or the side the maker ends up holding). Return per dollar in percent; gross before fees, net after the taker fee $0.07\,p(1-p)$ or the maker fee $0.0175\,p(1-p)$. Equal weight: mean over games of each game's gross return. Before 2026 and 2026: games by start date. 95\% intervals from a bootstrap over games.
+\end{minipage}
+\end{table}
+
+Whether a \emph{new} liquidity provider could earn anything is a different question, because a maker does not choose which of its orders fill. Table~\ref{tab:makersim} and Figure~\ref{fig:maker}b report the simulation of Section~\ref{sec:method}. In 2026 US games, one-contract orders that would leave the maker long the underdog earn 1.3--2.3\% with optimistic fills and $-$0.5\% to +0.9\% with pessimistic fills, before fee rounding, with intervals that include zero in every case but one. Kalshi rounds the fee on each order up to a cent, which on a one-contract order is about 0.6\ct{} more than the formula; with rounding, the optimistic returns fall to between $-$0.3\% and +0.7\% and the pessimistic ones to between $-$2.0\% and $-$0.7\% (Appendix Table~\ref{tab:makerround}). Orders long the favourite lose 1--5\%. In 2025 the same underdog orders earned 6--8\% before rounding. The gap between ``every order filled'' and ``filled orders'' at 24 hours (6.7\% against 2.3\%) is the adverse-selection cost: orders that fill are disproportionately those the market then moves against, and with a day to go there is more time for that to happen. For orders posted one hour before the start the gap closes (2.4\% against 2.2\%). In soccer nothing is distinguishable from zero. Queue position, which our data cannot resolve, would lower these numbers further. A small entrant would not have earned a reliable return in 2026.
+
+\begin{table}[!tbp]
+\centering
+\caption{Simulated resting orders before the game}
+\label{tab:makersim}
+\tabfont
+\setlength{\tabcolsep}{1.6pt}
+\input{tables/tab_maker_sim.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} One-contract limit orders posted on each side of every two-sided market at the stated time before the first play, resting until the first play, held to settlement after the maker fee $0.0175\,p(1-p)$ (without per-order rounding; see Appendix Table~\ref{tab:makerround}). Long the underdog: a bid on a 20--50\ct{} market or an offer on a 50--80\ct{} market (team markets). Fill rate: optimistic / pessimistic. All filled: return if every order had filled at its price. Optimistic: order fills at the first later trade at or through its price, ignoring the queue. Pessimistic: order fills at the first later trade strictly through its price. Returns in percent per dollar; 95\% intervals from a bootstrap over games.
+\end{minipage}
+\end{table}
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_maker.pdf}
+\caption{Returns by role before the game. (a) Same price band, different role, all leagues, 2026 games: positions bought by takers (circles) and acquired by makers (squares), gross (filled) and after each role's fee (open). (b) Simulated one-contract resting orders in 2026 US games, by time posted: return after the formula maker fee if every order had filled (circles), with optimistic fills (squares) and with pessimistic fills (open triangles), for orders that leave the maker long the underdog (blue) or the favourite (orange). Bars are 95\% intervals from a bootstrap over games.}
+\label{fig:maker}
+\end{figure}
+
+\subsection{In play}
+\label{sec:inplay}
+
+\paragraph{Calibration on the game-state clock.} Measured at 25\%, 50\%, 75\% and 90\% of regulation, in-play prices are calibrated (Figure~\ref{fig:inplay}b and Table~\ref{tab:inplay}). In US clock sports (basketball, football, hockey) the Platt slope is 1.01--1.05; it is 0.98--1.04 in MLB and 0.96--1.02 in soccer. The only systematic deviation appears when we split games by pre-game strength (Figure~\ref{fig:inplay}c). In the first half of US games, prices of teams that were heavy favourites or heavy underdogs before the game are too compressed toward 50\%: $b=1.24$ [1.11, 1.39] for pre-game favourites above 80\ct{} at 25\% elapsed, and 1.23 [1.10, 1.36] for underdogs below 20\ct. The market lets an early lead by the weaker team move the price a little too much. The effect disappears by 75\% elapsed. It is too small to trade: buying pre-game favourites above 80\ct{} at an in-play ask of 80--95\ct{} at 25\% elapsed returns +0.8\% [$-$1.0, +2.6] in 2026 and $-$1.8\% [$-$4.7, +0.9] in 2025.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_inplay.pdf}
+\caption{In-play calibration and the close-time pitfall. (a) Platt slope of US clock-sport prices $k$ minutes before Kalshi's \texttt{close\_time} (filled circles), which leaks the outcome, and $k$ minutes before the scheduled end fixed at listing, usually three hours after the scheduled start (open squares); log scale. (b) Platt slope at fixed shares of regulation elapsed, by sport group. (c) Platt slope in US clock sports by the team's closing pre-game price, at 25\%, 50\% and 75\% of regulation. Bars are 95\% intervals from 300 bootstrap draws over games.}
+\label{fig:inplay}
+\end{figure}
+
+\paragraph{Late favourites.} A popular claim is that late-game favourites are underpriced, because few traders will tie up a dollar to win a few cents. On the game-state clock, buying favourites at an ask of 80--97\ct{} once 90\% of regulation has elapsed loses 3.8\% [$-$5.3, $-$2.2] in 2025 and 1.8\% [$-$2.8, $-$0.8] in 2026 after fees (Table~\ref{tab:latefav}). Section~\ref{sec:pitfalls} shows how the opposite conclusion arises.
+
+\paragraph{News.} Table~\ref{tab:jumps} and Figure~\ref{fig:jumps} describe 225,065 in-play jumps of 8\ct{} or more, 219,732 of which we can classify with ESPN's score. Prices move before ESPN records the play: for soccer goals that confirm a jump, ESPN's timestamp is a median of 6 seconds after the market's trigger, and 76\% of goal timestamps come after it. Within the three-minute classification window, the ex-post classes separate sharply, partly by construction: jumps the score confirms extend their move by 2--6\ct, unconfirmed jumps give back about half of it in US sports and MLB and four-fifths in soccer, and contradicted jumps reverse. Contradicted jumps are rare in MLB and soccer (1,338 and 920); they are either scores by the other team or jumps whose direction was mislabelled, and we cannot tell which. A goal that is scored and then disallowed by the video referee leaves the margin unchanged and belongs to the unconfirmed class, whose soccer jumps fade from 15\ct{} to 3\ct. After the window closes, from +180 to +600 seconds, prices drift only a little further: $+$0.4 to $+$0.6\ct{} after confirmed jumps and $-$0.3 to $-$0.6\ct{} after unconfirmed ones. This is consistent with a small residual underreaction in the spirit of \citet{choi2014surprise}, but it is a fraction of a cent.
+
+The early classification (Table~\ref{tab:jumpsearly}), which uses only the score 30 seconds after the trigger, gives the same ordering of drifts from +30 to +600 seconds: +0.9 to +1.9\ct{} after confirmed jumps and $-$0.6 to $-$2.7\ct{} after unconfirmed ones. It does not make following jumps profitable. Real taker fills 30--120 seconds after an early-confirmed jump earn $-$1.4\% in US clock sports and +0.4\% and +0.2\% in MLB and soccer, with intervals that include zero; fills against such jumps lose 6--12\%. Unconditionally, buying with the jump loses 1.6--3.0\% in US clock sports at every delay from 5 seconds to 10 minutes, and buying against it loses 5--7\% (Appendix Table~\ref{tab:jumpdelay}). An earlier draft reported that soccer takers buying with the jump within five seconds earned +9.5\%; that figure included the trades in the trigger second, which define the jump. Excluding them, fills 1--5 seconds after the trigger return $-$1.9\% [$-$9.0, +3.6] in soccer and +0.4\% [$-$1.9, +2.7] in US clock sports. We find no evidence that the speed of the response leaves money for takers.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_jumps.pdf}
+\caption{Price paths around in-play jumps, by ex-post classification. Mean last-trade price minus the pre-jump reference price (VWAP from 180 to 60 seconds before), signed in the jump's direction, in cents, from 60 seconds before to 600 seconds after the jump trigger (square-root time scale). A jump is the first second in which a market trades at least 8\ct{} from its reference price. Jumps are classified by the change in ESPN's score margin for the market's team from 60 seconds before to 180 seconds after the trigger (shaded), which is not known at the time of the jump; paths inside the shaded window are separated partly by construction. Bands are 95\% intervals from a bootstrap over games.}
+\label{fig:jumps}
+\end{figure}
+
+\begin{table}[!tbp]
+\centering
+\caption{In-play jumps: price paths by ex-post classification (descriptive)}
+\label{tab:jumps}
+\tabfont
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{\input{tables/tab_jumps.tex}}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Jumps of at least 8\ct{} relative to the market's VWAP 180--60 seconds earlier, between the first and last ESPN play, at most one per market per ten minutes. ESPN score: change in the score margin of the market's team (minus the absolute margin for draw markets) from 60 seconds before to 180 seconds after the jump; this classification uses information not available at the time of the jump. Price move: mean of the last trade price minus the reference, signed in the jump's direction. Drift after window: change from +180 to +600 seconds, 95\% interval from a bootstrap over games. US clock sports: NBA, WNBA, NCAA basketball, NFL, NCAA football, NHL.
+\end{minipage}
+\end{table}
+
+\begin{table}[!tbp]
+\centering
+\caption{In-play jumps classified 30 seconds after the trigger}
+\label{tab:jumpsearly}
+\tabfont
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{\input{tables/tab_jumps_early.tex}}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} As Table~\ref{tab:jumps}, but jumps are classified by the change in ESPN's score margin from 60 seconds before to 30 seconds after the trigger. ESPN timestamps mark when a play happened, not when it was published, so even this classification may not have been available in real time. Level at +30 s: price move at +30 seconds. Drift: change from +30 to +600 seconds. Taker return: real taker fills 30--120 seconds after the trigger in 2026 games, with or against the jump direction, held to settlement after the taker fee, per dollar. 95\% intervals from a bootstrap over games.
+\end{minipage}
+\end{table}
+
+\subsection{Kalshi and Polymarket}
+\label{sec:xv}
+
+Table~\ref{tab:xv} and Figure~\ref{fig:xv} compare the two venues on the 631 games, 1,351 markets and 634,438 market-minutes for which both had a price between 1 and 13 December 2026. The archive covers only these days, so this is a short sample dominated by college basketball (371 games) and the NHL (74). The Kalshi mid and the Polymarket price agree to the cent in the median minute, both before and during games. The 90th percentile of the absolute gap is 1\ct{} and the 99th percentile 2\ct. The Polymarket price lies inside Kalshi's bid--ask spread in 72\% of pre-game and 78\% of in-play minutes. Kalshi's bid exceeds the Polymarket price by more than 3\ct, or its ask is below it by more than 3\ct, in 0.09\% of minutes. In play such episodes last a median of one minute and at most two minutes at the 99th percentile, consistent with fast moves sampled at slightly different moments on the two venues. Before games there are five episodes in two markets (listed in \texttt{NOTES.md}): three of 1--6 minutes on one draw market about 100 minutes before kickoff, and a Champions League team market in which Kalshi's quote (40/41\ct) stayed about 6\ct{} above Polymarket's price for the last six hours before kickoff. A gap that persists for hours is more likely a stale or illiquid Polymarket price, or a difference we did not detect in the contract terms, than an arbitrage; we could not resolve which. Polymarket's history has no bid or ask and both venues charge taker fees, so even these episodes are only indicative.
+
+The two venues move together within the minute: the contemporaneous regression coefficient of Polymarket's one-minute price change on Kalshi's is 0.98 (correlation 0.98). In a joint regression of each venue's change on both venues' lagged changes, each venue partly catches up with the other's last move. Polymarket's change loads 0.31 (s.e.\ 0.08, clustered by game) on Kalshi's lagged change, and Kalshi's loads 0.13 (0.05) on Polymarket's. Both own lags are negative, as expected from bid--ask bounce. The asymmetry suggests a modest Kalshi lead at one-minute resolution, but it is small relative to the contemporaneous co-movement, and it is sensitive to how the two clocks are aligned: we treat each Polymarket point as the price at its timestamp and each Kalshi candle as the quote at its end, and Polymarket does not document whether its timestamps mark the start or the end of an interval, so a misalignment of up to a minute in either direction is possible. Thirty minutes before the start, Polymarket's price has a marginally lower Brier score than Kalshi's mid (0.1970 against 0.1973; Kalshi minus Polymarket +0.0003 [$-$0.0000, +0.0007]).
+
+\begin{table}[!tbp]
+\centering
+\caption{Kalshi and Polymarket on the same games, 1--13 December 2026}
+\label{tab:xv}
+\tabfont
+\input{tables/tab_cross_venue.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} One observation per market and minute in which Kalshi's prevailing quote is two-sided and Polymarket's price is at most 120 seconds old, from 6 hours before the scheduled start to the last ESPN play. Eleven of 1,362 matched markets with a median absolute gap above 10\ct{} are dropped as team-name mapping errors (such as the two Los Angeles NBA teams); they are listed in \texttt{NOTES.md}. ``Crosses by $>x$'': Kalshi bid above the Polymarket price plus $x$, or Kalshi ask below it minus $x$.
+\end{minipage}
+\end{table}
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_cross_venue.pdf}
+\caption{Kalshi versus Polymarket. (a) Distribution of the Kalshi mid minus the Polymarket price over all matched market-minutes, before and during games (log scale; gaps clipped at $\pm$5\ct). (b) Kalshi mid against Polymarket price 30 minutes before the scheduled start, one point per market (1,328 markets in 619 games).}
+\label{fig:xv}
+\end{figure}
+
+\subsection{Can public information beat the price?}
+\label{sec:models}
+
+If the mid is calibrated, public information that the market ignores should still predict outcomes beyond it. We test this in two ways.
+
+\paragraph{Simple covariates.} Table~\ref{tab:covariates} adds one covariate at a time to the Platt regression at the close: the team's surprise over its last one, three or five games (outcome minus closing price), its win or loss streak, and the difference in rest days. None predicts outcomes beyond the price in 2026. Recent surprises have small positive coefficients in 2025 (+0.04 log-odds per standard deviation; the five-game interval just excludes zero, the three-game interval does not) that turn negative in 2026. That is the signature of noise, not of a slowly learning market.
+
+\paragraph{Forecasting models.} Over the course of the project we built two pre-game models designed to beat the Kalshi price. For the NBA the model combines a margin-of-victory Elo rating, rest, player ratings from regularised plus-minus and box-score profiles weighted by expected minutes, and travel. It has a day-before version whose every input is cut off at the previous day. For MLB it combines Elo, the starting pitchers, the lineup (actual lineups at 2 hours, projected lineups at 24 and 6 hours) and the bullpen, with player rates shrunk toward league means at published stabilisation points. The NBA model was tuned on seasons up to 2024--25, whose playoffs (April--June 2025) overlap the first Kalshi NBA games in our sample; those games are not part of the model comparisons. Each model was compared with Kalshi on a validation season (2025--26 NBA, 2025 MLB) and then on a holdout (the 2026--27 NBA season to date and the 2026 MLB season).
+
+The holdout plans were written into the project's model logs and committed to its git repository before the holdout results were computed, but nothing was registered externally, and in both cases the result was committed minutes after the plan (NBA: plan at 17:47 and result at 17:52 on 10 December 2026; MLB: plan at 17:54:15 and result at 17:55:49 on 11 December). The NBA plan fixed the day-before model against Kalshi at T$-$24\,h and a trading rule with a 4\ct{} edge; the 2\,h and 30-minute NBA holdout rows in Table~\ref{tab:models} were added afterwards and are post hoc. The MLB plan fixed all the MLB holdout rows shown and a 2\ct{} rule at the T$-$24\,h ask, with a secondary rule at T$-$2\,h.
+
+Table~\ref{tab:models} reports the comparisons. At game time the market is never worse than the model. In the NBA it is better by 0.012--0.017 in log loss, with intervals that exclude zero, in both seasons. In MLB the two are tied within $\pm$0.003. A day ahead the NBA model ties the market in validation and trails it in the holdout. The forecast-encompassing regression \citep{fair1990comparing} of outcomes on both the market's and the model's log-odds gives the model a weight indistinguishable from zero at game time in every case. The exception is the NBA day-before validation, where the model's weight is 0.37 [0.01, 0.74]; this does not hold in the holdout.
+
+The holdout predictions were regenerated after the single planned look, so the NBA numbers in Table~\ref{tab:models} differ slightly from those recorded at the time. The log records a day-before log-loss gap of +0.0197 [+0.0034, +0.0347] in favour of the market, a gap-closing slope of 0.23 [0.15, 0.30], and a return of $-$14.4\% [$-$32.3, +3.4] on 96 bets for the 4\ct{} rule; the current files give +0.0171, 0.22 and $-$18.3\% [$-$38.0, $-$0.8] on 89 bets. The conclusions are the same, but only the logged numbers are a single look. The MLB trading results match the log up to bootstrap noise in the intervals.
+
+Over the final day the price moves toward the models. By 30 minutes before the start it has closed 22\% [13, 29] of the logit gap to the NBA day-before model in the holdout (19\% in validation). A noisy day-before quote could produce such a slope mechanically, so we run a placebo with an Elo-only forecast in place of the model: the price closes 2\% [$-$5, 8] of the gap to Elo in the NBA holdout, and in a joint regression the model's gap keeps a slope of 0.27 [0.15, 0.36]. In MLB the gap closed is 43\% [39, 47] at T$-$24\,h (Elo-only: 7\%; model in the joint regression: 0.45). We do not trust the MLB figure. The model's ``probable'' starting pitchers come from the MLB Stats API, which may overwrite announced probables with the actual starters after the fact; a model that knows the actual starter a day ahead will appear to anticipate the market's move when late pitching changes are announced. The model log's check that probables match actual starters in 99.6\% of games is circular under such overwriting, and we have no archived point-in-time probables to test it. The 43\% should be read as an upper bound.
+
+None of this paid to a taker (Appendix Table~\ref{tab:modelstrade}). The pre-specified NBA rule (edge of at least 4\ct{} at the day-before ask) returned +4.0\% [$-$6.3, +14.3] on 364 bets in validation (+6.7\% in the original log, before the predictions were regenerated) and $-$18.3\% [$-$38.0, $-$0.8] on 89 bets in the holdout. The pre-specified MLB rule (2\ct{} at the T$-$24\,h ask) returned $-$2.4\% [$-$13.1, +7.8] on 369 bets, and the secondary rule at T$-$2\,h $-$5.5\%. Kalshi benchmark prices here are the latest two-sided quote at most 60 minutes old at each horizon; before the game 97\% of Kalshi books in our snapshots are two-sided at every horizon from 24 hours to the close and the median quote is about a minute old (14 minutes at the 90th percentile 24 hours ahead), so this rarely binds, but it is looser than the prevailing-quote rule used elsewhere in the paper.
+
+\begin{table}[!tbp]
+\centering
+\caption{Public covariates beyond the closing price}
+\label{tab:covariates}
+\tabfont
+\input{tables/tab_covariates.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Coefficient $c$ on the standardised covariate in $\Pr(y=1)=\Lambda(a+b\,\mathrm{logit}\,m+c\,z)$, team markets, closing pre-game mid $m$, one covariate at a time; 95\% intervals from 300 bootstrap draws over games. Surprise: sum of outcome minus closing mid over the team's previous $k$ games in the sample. Streak: signed run of consecutive wins (+) or non-wins ($-$). Rest-day difference: own minus opponent days since the previous game in the sample, capped at 7; games not listed on Kalshi are missed, which overstates rest for some teams.
+\end{minipage}
+\end{table}
+
+\begin{table}[!tbp]
+\centering
+\caption{Public-information models against the Kalshi price}
+\label{tab:models}
+\tabfont
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{\input{tables/tab_models.tex}}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Kalshi's price is the mean of the home market's mid and one minus the away market's mid at the stated time before the scheduled start (latest two-sided quote at most 60 minutes old). Model $-$ Kalshi: paired difference in log loss (positive: the market is more accurate), 95\% interval from a bootstrap over games. Model weight: coefficient on the model's log-odds in a logistic regression of the outcome on both log-odds. Gap closed: slope of the change in Kalshi's log-odds from the stated time to 30 minutes before the start on the model-minus-Kalshi log-odds gap. NBA validation 2025--26, holdout 2026--27 season to date; MLB validation 2025, holdout 2026 (markets opened less than a day before first pitch in 2025, so there is no 24-hour comparison). Status: pre-specified rows were named in the holdout plan committed before the holdout results; post hoc rows were added afterwards. Holdout numbers are recomputed from the current prediction files; the single-look NBA values recorded at the time are given in the text.
+\end{minipage}
+\end{table}
+
+\FloatBarrier
+%==========================================================================================================
+\section{Measurement pitfalls}
+\label{sec:pitfalls}
+
+Each of the following produced a large, false profit at some stage of this project. We document them because the data are public and increasingly used.
+
+\paragraph{1. The close time leaks the outcome.} Kalshi closes a game market once the result is determined, a variable time after the final whistle. Table~\ref{tab:pitfall} shows the median lag from ESPN's last play to \texttt{close\_time}: 2 minutes in the NFL, 11 in the NBA, 23 in college basketball and 26 in the NHL, with a 10--90\% range up to an hour. The length of the game also depends on how it ends: NBA games that go to overtime last 164 minutes against 138, and MLB games won by the home team, which skip the bottom of the ninth, last 158 minutes against 167. A clock that counts ``minutes before close'' therefore conditions on the outcome. Few of the snapshots that enter the calibration are actually after the game: among two-sided US snapshots, 17\%, 8\% and 3\% fall after the last play at 2, 5 and 10 minutes before close. The leak works mainly through selection. Only 4\% of US markets are still two-sided two minutes before close and 24\% ten minutes before, and which ones they are depends on how and when the game ended. On that clock, late prices look badly compressed (Figure~\ref{fig:inplay}a, Table~\ref{tab:inplay}): the Platt slope rises from 1.05 at 60 minutes to 1.53 at 10 minutes and 2.03 at 2 minutes, and buying favourites at an 80--97\ct{} ask ten minutes before close appears to earn 3.2\% [2.1, 4.3] in 2026 (Table~\ref{tab:latefav}).
+
+Two clocks avoid the leak. The first is the market's \texttt{expected\_expiration\_time}, which is fixed at listing; for 93\% of US and 97\% of soccer markets it is exactly three hours after the scheduled start. It is a valid point-in-time clock but not a clock of the game: the median US game's last play comes 28 minutes before it and the median soccer game's 63 minutes before, and 71\% of US games are over more than ten minutes before it. ``Ten minutes before the scheduled end'' therefore means about 2 hours 50 minutes after the start, and the markets that are still two-sided then (19\% of US markets) are a selected sample of long games, such as overtime games and football. On this clock the slope is 0.92--1.02 and the late-favourite trade loses 1.2\%. The second is the game-state clock, on which the trade loses 1.8\%. Horizons must be measured from information available at the time, and a clock fixed in advance still needs to be read for what it selects.
+
+\paragraph{2. ESPN lists only goals that stood.} ESPN's play-by-play omits goals overturned by the video referee and lags the market by seconds. An event study that starts from ESPN's scoring plays therefore never sees a disallowed goal: the price jump it caused, and its reversal, are simply absent. In soccer, an early version of our analysis that selected events this way found that ``buying the scoring team within two minutes'' earned 8--33\%, partly because the reaction time was also measured from prices. Defining events from the market instead (Section~\ref{sec:method}) puts disallowed goals among the unconfirmed jumps, which fade from 15\ct{} to 3\ct{} in soccer, and shows that following jumps does not pay.
+
+\paragraph{3. Stale and one-sided quotes.} Kalshi's one-minute candles are written only when something changes, so the prevailing quote is the last candle, whatever its age. Late in games, however, the book is often one-sided: at 90\% of regulation 38\% of US markets have no bid or no ask, rising to over 80\% near the end. Searching back for the ``latest two-sided quote'' then returns a median age of 20--50 minutes (Table~\ref{tab:inplay}), a price from a different state of the game. A quote must be the prevailing one, and if the book is one-sided the observation is missing, not stale.
+
+\begin{table}[!tbp]
+\centering
+\caption{Kalshi's close time relative to the end of the game}
+\label{tab:pitfall}
+\tabfont
+\setlength{\tabcolsep}{4pt}
+\input{tables/tab_pitfall_close.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Last play to close: minutes from ESPN's last play to Kalshi's \texttt{close\_time}, median and 10th to 90th percentile across games (a few markets close seconds before ESPN's last play; negative values are shown as 0). Split by outcome: games that went to overtime (US clock sports), that the home team won (MLB) or that ended in a draw (soccer); Share is their share of games. Game length: median minutes from ESPN's first to last play in the two groups (``Yes'' is the first-named group).
+\end{minipage}
+\end{table}
+
+\begin{table}[!tbp]
+\centering
+\caption{Late-game calibration on three clocks, US clock sports}
+\label{tab:inplay}
+\tabfont
+\input{tables/tab_inplay.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Platt slope of the prevailing mid at each point, markets with a two-sided book; 95\% intervals from 300 bootstrap draws over games. close\_time: Kalshi's recorded close, set after the result is known. Scheduled end: \texttt{expected\_expiration\_time}, fixed at listing and for most markets three hours after the scheduled start, so its late snapshots cover a selected sample of long games. Game state: first ESPN play at which the share of regulation elapsed is reached. One-sided books: share of all markets whose prevailing quote has no bid or no ask. Last column: median age of the latest two-sided quote for those markets.
+\end{minipage}
+\end{table}
+
+\begin{table}[!tbp]
+\centering
+\caption{Buying late favourites (ask 80--97\ct) on three clocks}
+\label{tab:latefav}
+\tabfont
+\input{tables/tab_late_fav.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Return per dollar, in percent, of buying YES at the prevailing ask when it is 80--97\ct, held to settlement after the taker fee, all leagues; 95\% intervals from a bootstrap over games.
+\end{minipage}
+\end{table}
+
+\FloatBarrier
+%==========================================================================================================
+\section{Robustness}
+\label{sec:robust}
+
+We check the dollar-weighted moderate-favourite loss in several further ways (Appendix Table~\ref{tab:robust}); weighting and concentration are covered in Section~\ref{sec:fav}.
+\begin{itemize}
+\item \emph{Leagues.} Dropping one league at a time leaves the 2026 estimate between $-$7.4\% (without MLB) and $-$6.1\% (without the NFL).
+\item \emph{Time.} The point estimate is negative in each of the seven calendar quarters from 2025Q2 to 2026Q4, with intervals excluding zero in four.
+\item \emph{Fees.} With the MLB fee multiplier of 0.5 in force throughout, the 2026 loss is $-$6.4\% [$-$9.6, $-$2.8]. Per-order rounding cannot change dollar-weighted trade returns materially: even if every fill paid an extra half cent, the cost would be below 0.01\% of the dollars invested. It does matter for one-contract orders (Section~\ref{sec:makers}).
+\item \emph{Contract and size.} The loss is similar for YES and NO contracts, though NO contracts carry only 7\% of the 2026 notional, and across four trade-size classes (Table~\ref{tab:fav}).
+\item \emph{Thin markets.} The closing-mid residual does not grow with the quoted spread (Appendix Table~\ref{tab:subgroups}; terciles are computed over both periods pooled).
+\end{itemize}
+
+For calibration, using the snapshot 30 minutes before the start instead of the close changes US slopes by less than 0.01 (Table~\ref{tab:platt} reports all horizons). In play, the game-state results hold separately in each of the three sport groups.
+
+%==========================================================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Who loses and who earns.} Taken together, the results describe a market that is efficient at the mid and expensive at the touch. A taker who trades on public information faces a calibrated price and pays the fee and half the spread, about 3--4\% of the money invested near even odds. In aggregate that is what takers lose, and the exchange collects most of it. Makers as a group earn a small gross margin of about half a percent of notional. At a given price, what separates a maker's return from a taker's is the fee the maker does not pay and the spread it does not cross, not a better-informed choice of side.
+
+\paragraph{A favourite premium in large games?} Dollar-weighted, 50--80\ct{} favourites are overpriced at the close by about 2\ct{} in 2026 and 4\ct{} in 2025, and the favourite buyers' loss is about half premium and half cost. The premium is concentrated in the largest games, absent for the typical game in 2026, and largest between 55 and 70\ct. One reading is that heavy recreational demand in the most-watched games pushes favourite prices up until resting liquidity absorbs it, the exchange analogue of the bookmaker shading documented by \citet{levitt2004gambling} and of the sentiment effects of \citet{avery1999identifying}. Our evidence for this is limited. The obvious proxy for such demand, team popularity, gives a 2026 effect that depends on the ranking and reverses in 2025, and the volume gradient across games is in the expected direction but not significant. The classic longshot bias survives below 20\ct, where little money trades; \citet{burgi2026makers}'s cross-category Kalshi results, in which favourites earn small positive returns, are driven by other markets.
+
+\paragraph{Why does it persist, if it does?} The premium is 0.7--1.6\ct{} per market at the closing mid with equal weights (2--4\ct{} weighted by where takers trade), and the cost of trading against it is larger. A taker who sells the favourite pays the fee (1.5--1.75\ct{} near even odds) and half the spread (about 0.6\ct) and earns the premium only on average over many games, with a standard deviation of nearly 50\ct{} per contract. A maker avoids most of the fee and earns the spread, but must win queue position at spreads of about a cent, faces adverse selection, which our simulation puts at about four points at a one-day horizon, and pays a full cent of fee on a one-contract order. These are the limits to arbitrage of the betting literature: the bias is smaller than the transaction cost for anyone without the cheapest execution \citep{moskowitz2021asset}. The premium also fell between the two periods, from about 4\ct{} to 2\ct{} flow-weighted, consistent with, though not proof of, more competitive liquidity provision as the market grew.
+
+\paragraph{Information.} In play the market is fast. Prices move seconds before ESPN records a score and drift by only a fraction of a cent once the score is known; takers who follow or fade jumps lose about the fee. Before the game, public forecasting models carry some information that the day-before price lacks, but the market absorbs it by game time, and the evidence is weaker than it first looked once a placebo and the MLB pitcher-data problem are taken into account. A second venue with a different clientele prices the same games to within a cent. These are the hallmarks of semi-strong efficiency \citep{croxson2014information}.
+
+\paragraph{Limitations.} Our sample covers twenty months of a fast-growing market, and both periods were explored before the specification was settled, so the reported $p$-values do not account for the search that led to them. The favourite result is sensitive to weighting, to a few large games and to the band edges. We do not observe order books beyond the best quotes, queue positions, account identities or historical fee schedules by date, so the maker analysis bounds rather than measures what an entrant could earn. The Polymarket comparison covers thirteen days of mostly college basketball. The in-play jump classification describes price dynamics rather than a strategy. The model holdouts were planned in the project's own repository rather than registered externally, and the MLB holdout may be affected by look-ahead in the pitcher data.
+
+%==========================================================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+On Kalshi, a large CFTC-regulated prediction exchange, sports game prices are calibrated before and during games, absorb news within seconds, agree with a second exchange to the cent and are not beaten by models built from public data. The market is not frictionless: takers lose about 3--4\% to fees and spreads, most of it the exchange's fee. Dollar-weighted, favourites carry a premium of a few cents before the game, but it is concentrated in a small number of very large games and is not significant for the typical 2026 game. Makers do better than takers at the same prices by about the fee and spread. For forecasters, the mid of a Kalshi game market is a well-calibrated probability. For researchers, the exchange's own timestamps and the convenience of third-party play-by-play can each manufacture a profitable strategy out of an efficient market, and the choice between dollar and game weights can change what looks like a mispricing.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+%==========================================================================================================
+\appendix
+\section*{Appendix}
+\addcontentsline{toc}{section}{Appendix}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\renewcommand{\thetable}{A\arabic{table}}
+\setcounter{table}{0}
+
+\subsection{Variable definitions}
+\label{app:defs}
+
+\begin{description}[style=unboxed,leftmargin=0pt,itemsep=1pt,font=\normalfont\itshape]
+\item[Market, game.] A Kalshi binary market on one team winning (or a draw); a game (event) has two markets in US leagues and three in soccer.
+\item[Taker, maker.] The taker is the side whose incoming order crossed a resting order; the maker owned the resting order. Kalshi's trade feed records the taker's side.
+\item[Price band.] Price of the side the taker bought (or, for makers, the side the maker ends up holding): 1--20\ct, 20--50\ct, 50--80\ct, 80--99\ct, each including its lower edge.
+\item[Phase.] Pre-game: before the first ESPN play with a wall-clock timestamp. In play: from the first to the last ESPN play. Post: after the last ESPN play while the market is open.
+\item[Prevailing quote.] Best bid and ask at the close of the latest one-minute candle at or before the time of interest; usable if two-sided. Mid: average of bid and ask.
+\item[Closing pre-game mid.] Prevailing mid one second before the first ESPN play.
+\item[Return per dollar.] Equation (\ref{eq:ret}); net of the taker fee $0.07\,p(1-p)$ or maker fee $0.0175\,p(1-p)$ per contract.
+\item[Platt slope.] Slope $b$ in $\Pr(y=1)=\Lambda(a+b\,\mathrm{logit}\,m)$.
+\item[Share of regulation elapsed.] Basketball, football: from period and the clock counting down; NHL: period and the clock counting up; MLB: $(\text{inning}-0.5)/9$; soccer: minutes from the kickoff and second-half timestamps over 90.
+\item[Jump.] First one-second bar in which a market trades at least 8\ct{} from its VWAP over the window 180--60 seconds earlier; ten-minute cool-down per market.
+\item[Popular team.] Top 20\% of teams within a league by pre-game contracts traded in games before 2026, in total or per game played.
+\item[Game weight.] Each game's return computed over its own trades, then averaged over games with equal weight.\item[Before 2026, 2026.] Games starting before 1 January 2026 (UTC), and in 2026. Both periods were explored before the specification was fixed.
+\end{description}
+
+\subsection{Data collection}
+\label{app:data}
+\begin{sloppypar}
+
+\paragraph{Kalshi.} Public REST API at \texttt{api.elections.kalshi.com/trade-api/v2}, unauthenticated: \texttt{/markets} (and the historical markets endpoint) for metadata, \texttt{/markets/trades} for the trade tape, and \texttt{/series/\{series\}/markets/\{ticker\}/candlesticks} with a one-minute period for quotes. Series metadata (\texttt{/series}) gives the fee type and multiplier. Trades record the yes-price in units of \$0.0001, the size in hundredths of a contract, and the taker's side.
+
+\paragraph{ESPN.} Public site API (\texttt{site.api.espn.com/apis/site/v2/sports/\ldots/scoreboard} and \texttt{\ldots/summary?event=}): schedule, final score and play-by-play with wall-clock timestamps.
+
+\paragraph{Polymarket.} Gamma API (\texttt{gamma-api.polymarket.com/markets}) for daily metadata snapshots including sports market type, game start time, outcomes, token identifiers and fee fields; CLOB \texttt{prices-history} endpoint with one-minute fidelity for prices.
+
+\paragraph{Models.} \texttt{stats.nba.com} through the \texttt{nba\_api} package; NBA official injury reports (league PDFs); MLB Stats API (\texttt{statsapi.mlb.com}). Raw data are not redistributed.
+\end{sloppypar}
+
+\subsection{Additional tables}
+
+\begin{table}[!htbp]
+\centering
+\caption{Robustness of the moderate-favourite taker loss (50--80\ct, pre-game)}
+\label{tab:robust}
+\tabfont
+\input{tables/tab_robust.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Return per dollar after the taker fee, in percent; 95\% intervals from a bootstrap over games. Equal weight: mean over games of each game's return. Quarters by game start (UTC).
+\end{minipage}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Holm-adjusted bootstrap $p$-values by price band}
+\label{tab:bandtests}
+\tabfont
+\input{tables/tab_band_tests.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Two-sided bootstrap $p$-values (1,000 draws over games) for taker returns by band, Holm-adjusted within each phase and period across the four bands. Gross $=0$: return before fees is zero, the null for a mispricing. Net $=0$: return after the taker fee is zero, which the fee alone can reject. The family does not include the other hypotheses examined in the exploratory project.
+\end{minipage}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Full decomposition of pre-game taker returns, dollar- and game-weighted}
+\label{tab:decompfull}
+\tabfont
+\setlength{\tabcolsep}{3pt}
+\input{tables/tab_decomp_full.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Terms of equation (\ref{eq:decomp}) in percent of dollars invested, with 95\% intervals (500 bootstrap draws over games) below each estimate. Dollar: sums over all trades divided by dollars invested. Game: each game's ratio, averaged over games. Net: sum of the four terms.
+\end{minipage}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Closing pre-game mid residuals by subgroup}
+\label{tab:subgroups}
+\tabfont
+\setlength{\tabcolsep}{4pt}
+\input{tables/tab_subgroups.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Mean of outcome minus the closing pre-game mid, in cents, for team markets; favourites have a mid of at least 50\ct. Popular teams: top 20\% of teams in their league by total pre-game contracts traded in games before 2026; evaluated on 2026 games only (see Table~\ref{tab:popular} for alternatives). Home/away excludes neutral-site games. Spread terciles are computed within sport group over both periods pooled. Weekend and start time use US Eastern time. Soccer draw markets (no favourite/underdog split) are reported in the text. These cuts are exploratory. 95\% intervals from a bootstrap over games.
+\end{minipage}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Simulated resting orders with Kalshi's per-order fee rounding, US leagues, 2026}
+\label{tab:makerround}
+\tabfont
+\input{tables/tab_maker_round.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} As Table~\ref{tab:makersim}. Left: maker fee $0.0175\,p(1-p)$ per contract. Right: the fee on a one-contract order rounded up to 1\ct, as Kalshi charges it. Return per dollar in percent; 95\% intervals from a bootstrap over games.
+\end{minipage}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Model-based trading rules}
+\label{tab:modelstrade}
+\tabfont
+\input{tables/tab_models_trade.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Buy the model's side at the Kalshi ask at the stated time before the scheduled start when the model's probability minus the ask minus the taker fee is at least the edge, one contract per game, held to settlement; return per dollar after the fee, 95\% interval from a bootstrap over bets. Pre-specified and secondary rules were named in the holdout plans; post hoc rules were not. Recomputed from the current prediction files; see the text for the single-look NBA values.
+\end{minipage}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Pre-game markouts by trade size}
+\label{tab:markouts}
+\tabfont
+\setlength{\tabcolsep}{3pt}
+\input{tables/tab_markouts.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Contract-weighted averages, in cents per contract, for pre-game taker trades, from the taker's side. Half-spread: mid before the trade minus price paid. Markout: change in the mid 5 and 30 minutes after the trade (capped at the first play) and to the closing pre-game mid. 95\% intervals from a bootstrap over games.
+\end{minipage}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Unconditional taker returns after in-play jumps, by delay}
+\label{tab:jumpdelay}
+\tabfont
+\input{tables/tab_jump_delay.tex}
+\par\medskip
+\begin{minipage}{\linewidth}\scriptsize
+\emph{Notes:} Real taker fills in each delay window after the jump trigger, with or against the jump direction, all jumps regardless of ESPN classification, both periods, held to settlement after the taker fee; return per dollar in percent with 95\% intervals from a bootstrap over games.
+\end{minipage}
+\end{table}
+
+\subsection{Replication}
+\label{app:replication}
+
+All code is in \texttt{papers/sports-efficiency/code/}. \texttt{make\_all.py} runs the steps in order and regenerates every table and figure from the data on disk in about 40 minutes on a desktop computer, using DuckDB with a 3\,GB memory limit. The data-collection code (the \texttt{pmlab} package and \texttt{scripts/}) is in the same repository. \texttt{NOTES.md} maps every table and figure to the script and intermediate file that produce it, lists the verified references, records the differences from earlier internal reports, and contains the response to the referee. The checks added in revision are in \texttt{s19\_revision.py}. The forecasting models of Section~\ref{sec:models} are fitted by the code in \texttt{models/nba/} and \texttt{models/mlb/}; the paper reads their stored predictions and recomputes every comparison with Kalshi.
+
+\end{document}

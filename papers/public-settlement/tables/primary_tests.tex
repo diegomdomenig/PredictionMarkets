@@ -1,0 +1,28 @@
+\begin{tabular}{@{}lllrrrcrrr@{}}
+\toprule
+Test (test period) & Channel & Unit & Events & Trades & Estimate & 95\% CI & Boot.\ $\leq 0$ & $p$ & $q$ \\
+\midrule
+\multicolumn{10}{@{}l}{\emph{(a) Specified in the written analysis plans}} \\
+\quad Weather: model taker vs ladder, D$-$1 16h & forecastable & \% per \$ & 366 & 1,164 & $-$10.8 & [$-$17.6, $-$4.0] & 1.000 & 0.002 & 0.011 \\
+\quad Weather: model taker vs ladder, D 07h & observable & \% per \$ & 366 & 1,042 & $-$10.2 & [$-$17.2, $-$3.2] & 0.997 & 0.005 & 0.019 \\
+\quad Weather: model taker vs ladder, D 11h & observable & \% per \$ & 359 & 921 & $-$8.8 & [$-$17.2, $-$0.1] & 0.976 & 0.047 & 0.128 \\
+\quad Weather: model taker vs ladder, D 14h & observable & \% per \$ & 287 & 561 & $-$17.4 & [$-$36.0, +1.4] & 0.965 & 0.068 & 0.163 \\
+\quad Weather: model taker vs ladder, D 17h & observable & \% per \$ & 51 & 95 & +124.5 & [$-$7.7, +298.4] & 0.034 & 0.094 & 0.163 \\
+\quad Weather: quotes around model fair value (pessimistic) & observable & \textcent/order & 302 & 5,817 & $-$1.4 & [$-$2.2, $-$0.5] & 1.000 & 0.001 & 0.009 \\
+\quad Weather: late long-shots, holdout cities & observable & \textcent/contract & 20 & 20 & $-$6.7 & [$-$6.7, +10.2] & -- & 0.504$^{e}$ & 0.700 \\
+\quad Weather: Kalshi toward Polymarket-implied (CLI vs METAR) & rules & \textcent/contract & 110 & 520 & +0.1 & [$-$2.5, +2.6] & 0.456 & 0.939 & 0.970 \\
+\quad Musk posts, Polymarket (plan primary) & observable & \% per \$ & 46 & 732 & $-$5.6 & [$-$11.6, +0.7] & 0.959 & 0.092 & 0.163 \\
+\quad Trump posts, Polymarket (plan secondary) & observable & \% per \$ & 50 & 305 & +4.3 & [$-$8.1, +16.9] & 0.246 & 0.517 & 0.700 \\
+\quad Truth Social weekly, Kalshi & observable & \% per \$ & 25 & 528 & +20.5 & [+7.7, +35.5] & 0.001 & 0.005 & 0.019 \\
+\quad Truth Social daily, Kalshi & observable & \% per \$ & 37 & 247 & +8.0 & [$-$4.4, +19.5] & 0.099 & 0.213 & 0.338 \\
+\quad Mention words, base rate R1 (pilot)$^{\dagger}$ & forecastable & \% per \$ & 10 & 240 & $-$1.0 & [$-$20.8, +17.8] & 0.557 & 0.920 & 0.970 \\
+\addlinespace
+\multicolumn{10}{@{}l}{\emph{(b) Exploratory}} \\
+\quad Company KPIs, point-in-time calibration & observable & \% per \$ & 52 & 754 & $-$24.9 & [$-$38.2, $-$12.0] & 1.000 & 0.001 & 0.009 \\
+\quad Executive orders, in week & observable & \% per \$ & 32 & 104 & $-$5.8 & [$-$30.9, +17.1] & 0.696 & 0.643 & 0.764 \\
+\quad Executive orders, after week end$^{\dagger}$ & rules & \% per \$ & 10 & 29 & +4.4 & [+0.4, +6.2] & 0.018 & 0.084 & 0.163 \\
+\quad AAA gas price, D$-$1 18:00 & forecastable & \% per \$ & 61 & 328 & $-$32.5 & [$-$57.6, $-$4.6] & 0.990 & 0.018 & 0.057 \\
+\quad Weather: buy bracket of preliminary CLI, +2 min & observable & \textcent/contract & 21 & 21 & +3.3 & [$-$5.5, +12.8] & 0.198 & 0.970$^{e}$ & 0.970 \\
+\quad Rotten Tomatoes favourites 90--97\textcent, 1--3 days & observable & \textcent/contract & 32 & 49 & +3.9 & [$-$3.3, +3.9] & -- & 0.553$^{e}$ & 0.700 \\
+\bottomrule
+\end{tabular}

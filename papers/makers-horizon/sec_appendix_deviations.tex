@@ -1,0 +1,66 @@
+\section{The analysis plan: deviations and unreported cells}\label{app:deviations}
+
+The internal analysis plan was written on the day the analysis started and committed together with the first
+results, so it documents intentions but is not a verifiable pre-registration. Table~\ref{tab:deviations} lists every
+point where this paper departs from it. Table~\ref{tab:oos} reports the planned out-of-sample benchmark and
+Table~\ref{tab:cells} the planned maker cells that are not discussed in the main text.
+
+\begin{table}[!htbp]
+\centering
+\caption{Deviations from the analysis plan}\label{tab:deviations}
+\footnotesize
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+Item & Plan & This paper (reason) \\
+\midrule
+Horizon anchor & $E$ (expected expiration) & $A = E - \beta_s$; $E$ reported as robustness (many series settle hours after trading
+ends, so $E$ alone misplaces short horizons). \\
+Period split & Market's \texttt{close\_time} before / in 2026 & Ex ante: quote time, trade time, order placement time, or scheduled end
+(\texttt{close\_time} is outcome-dependent; Section~\ref{sec:leak}). \\
+``Training'' / ``test'' & Fit on training, test on 2026 & Two periods compared; the 2026 sample had been examined before, so it is not a fresh test. \\
+2024--25 top-up & Not planned & Drawn after seeing the original sample's lopsided period sizes; eligibility made ex ante by dropping events with $E$ in 2026. \\
+Trade cap & 10 pages (10{,}000 trades) & 5 pages (5{,}000 trades); truncated tapes dropped in robustness checks. \\
+Fees & Current fee type for all trades & Fees in force at trade time (documented history and stated assumptions); current fees and no maker fees as sensitivities. \\
+Sports & Sports futures as one category & Season-long futures only; short-dated props, matches and pre-packaged combinations reported separately. \\
+Annualisation & Days to \texttt{settlement\_ts} & Days to the scheduled expiration $E$ (settlement time is outcome-dependent). \\
+Simulation quotes & Quote age $\le 24$h for $h\ge 1$d & Quote age $\le 2$h at placement; possibly marketable orders dropped. \\
+Maker--taker comparison & By maker price & Also by holding price and role (decomposition, equation~\ref{eq:decomp}); not planned. \\
+Level measures & YES premium & Also by event structure, at the bid, by side of 50\textcent, and intercept; not planned. \\
+Capacity criterion & $\ge$ \$10k a year & Not evaluable with one-contract simulated orders. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Planned out-of-sample benchmark: recalibration fitted on 2024--25, scored on 2026}\label{tab:oos}
+\footnotesize
+\begin{tabular}{l rr r rr rr}
+\toprule
+& & & Slope & \multicolumn{2}{c}{Brier score} & \multicolumn{2}{c}{Log loss} \\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Horizon & Quotes & Events & (2024--25) & Raw mid & Recalibrated & Raw mid & Recalibrated \\
+\midrule
+\inputtab{tables/tab_oos.tex}
+\bottomrule
+\end{tabular}
+\par\smallskip\parbox{0.85\textwidth}{\scriptsize \emph{Notes.} The logistic recalibration (equation~\ref{eq:calib})
+is fitted on quotes taken in 2024--25 within each horizon bin and applied to quotes taken in 2026. Lower is better.}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Planned maker cells: trade size, time of day, weekday and market volume}\label{tab:cells}
+\footnotesize
+\begin{tabular}{l rr ll}
+\toprule
+Cell & Contracts (m) & Events & Maker return (\%) & Taker return (\%) \\
+\midrule
+\inputtab{tables/tab_pop_cells.tex}
+\bottomrule
+\end{tabular}
+\par\smallskip\parbox{0.85\textwidth}{\scriptsize \emph{Notes.} Sampled trade tape, contract-weighted returns per dollar
+held to settlement after fees in force, 95\% event-bootstrap intervals. Hours are US Eastern time. Volume terciles
+rank sampled markets by lifetime volume. These cells are descriptive. The maker return is positive and the
+taker return negative in every cell, so neither sign depends on trade size, time of day or market volume.}
+\end{table}

@@ -1,0 +1,67 @@
+\section{Institutional background}\label{sec:background}
+
+\paragraph{Contracts and the order book.} Kalshi is a CFTC-designated contract market that lists binary event
+contracts. A contract pays \$1 if its event resolves YES and \$0 otherwise. Prices are quoted in cents, with a 1-cent
+tick. The book is a continuous central limit order book. Buying YES at price $p$ is economically identical to
+selling NO at $1-p$, so the venue displays YES bids and NO bids; a resting NO bid at $1-a$ is a YES offer at $a$.
+Each trade record in the public API reports the price, size, time and the side the \emph{taker} bought
+(\texttt{taker\_side}). The maker in every trade is therefore identified, and the maker always holds the opposite
+contract. We use this throughout: a taker who buys YES at $p$ trades against a maker who buys NO at $q=1-p$.
+
+\paragraph{Series, events and markets.} Contracts are organised as \emph{series} (a recurring question, e.g.\ a
+monthly CPI print), \emph{events} (one instance, e.g.\ the November print) and \emph{markets} (one binary contract,
+e.g.\ ``above 0.3\%''). Many events are ladders of thresholds or mutually exclusive brackets, with exactly one market
+resolving YES. Others are single ``Will $X$ happen by date $D$?'' questions. Each series carries a category label
+(Politics, Economics, Weather, and so on), a fee type and a fee multiplier.
+
+\paragraph{Fees.} Takers pay a fee proportional to the variance of the contract: on $C$ contracts at price $P$ the
+fee is $0.07\,C\,P(1-P)$, rounded up to the next cent, which is largest at $P=0.5$ (1.75 cents per contract)
+\citep{KalshiFeeSchedule2025}. Until early 2025 resting orders paid nothing. Archived copies of Kalshi's fee schedule
+show no maker fees up to February 2025, a flat maker fee of a quarter cent per contract on a list of economics and
+sports series in the version of 13 May 2025, and the quadratic maker fee $0.0175\,C\,P(1-P)$ from the version
+effective 8 July 2025 \citep{KalshiFeeSchedule2025}; \citet{BurgiDengWhelan2026} likewise state that Kalshi began
+charging makers after April 2025. In the API's series list (\nSeriesTotal{} series in December 2026),
+\nMakerFeeSeries{} series carry the fee type \texttt{quadratic\_with\_maker\_fees} (\nMakerFeeSports{} of them
+sports series, plus \nComboFeeSeries{} combination series with a variant we treat the same way). A multiplier scales
+both fees: it is 0.5 on \nHalfMult{} series and zero on \nZeroMult. The API also documents fee changes since
+September 2025 \citep{KalshiFeeChanges2026}.
+
+We apply fees as of the trade (or decision) time. Where a series has documented fee changes we follow them; before
+its first documented change a series is assumed to have had the standard taker fee and no maker fee. Series that
+charge makers today but have no documented change are assumed to have charged the quadratic maker fee from 8 July
+2025, the first fee schedule that contains it; the interim flat fee of a quarter cent is ignored. We report two
+sensitivities: today's fees applied to every trade (as in an earlier version of this paper) and no maker fees at all.
+We do not model per-order rounding, which raises the effective taker fee on small orders, so our taker returns are,
+if anything, slightly too generous.
+
+\paragraph{Close, expiration and early close.} Each market has an \texttt{open\_time}, a \texttt{close\_time} (when
+trading stops) and an \texttt{expected\_expiration\_time} (when settlement is scheduled). Many markets can close
+early: a ``by date $D$'' market stops trading as soon as the event happens, and a mention market closes when the
+speech ends. When that happens the API's \texttt{close\_time} is overwritten with the actual close. The expected
+expiration time is not overwritten. Section~\ref{sec:leak} shows that this asymmetry makes ``time before
+\texttt{close\_time}'' a function of the outcome.
+
+\paragraph{Interest on positions.} Since 10 October 2024 Kalshi has paid interest on cash \emph{and} on open
+positions \citep{KalshiInterest2024}. The launch rate was 4.05\% APY. In December 2026 the rate is 3.50\% APY,
+variable. Interest is computed daily on the end-of-day portfolio value at last traded prices and paid monthly, for
+eligible US members \citep{KalshiAPY2026}. A long-dated position therefore earns approximately what the cash used
+to buy it would have earned. Before 10 October 2024 open positions earned no interest, which matters for the
+2024 part of our sample (Section~\ref{sec:carry}). On most earlier venues collateral earned nothing.
+\citet{PageClemen2013} attribute the long-horizon bias toward 50\% on Intrade to time discounting, find that it is
+exploitable only by traders with relatively low discount rates, and note that Intrade paid interest on balances over
+\$20{,}000 while the bias persisted. Yield-bearing collateral removes the discounting wedge
+\citep{GebeleMatthes2026}.
+
+\paragraph{Liquidity Incentive Program.} Kalshi pays rewards to resting liquidity in selected markets
+\citep{KalshiLIP2026}. Once per second, at a random moment, the book is scored. On each side, orders at or better
+than a reference price score their size; orders further away are discounted geometrically per tick. A snapshot
+counts only if both sides hold at least a target size, and the period reward is scaled by the share of snapshots
+that were not excluded. Each programme's reward is split pro rata to the score. The help page describes rewards of
+\$1--\$1{,}000 per market per day and periods of up to 31 days, and lists a programme end date of 1 January 2027. Section~\ref{sec:lip} gives a brief description of the
+programme's size. Its profitability needs order-book data we have only started to record, and it is left to
+separate work.
+
+\paragraph{Data access.} All data in this paper come from Kalshi's public, unauthenticated REST API
+\citep{KalshiAPIdocs2026}: the series list, settled markets, hourly candlesticks (best bid and ask at the end of each
+hour), the trade tape with taker side, and the list of incentive programmes. Data older than a rolling cutoff are
+served by \texttt{/historical/} endpoints. Appendix~\ref{app:data} lists the endpoints.

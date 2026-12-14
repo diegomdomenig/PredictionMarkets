@@ -1,0 +1,110 @@
+\section{Introduction}\label{sec:intro}
+
+Event-contract exchanges now list hundreds of thousands of binary markets a year, on everything from monthly
+inflation prints to award shows, weather and the words a politician will say. The same markets are quoted at very
+different distances from their resolution: a CPI threshold may trade for six weeks, a ``Will $X$ happen by the end
+of the year?'' contract for twelve months, a weather bracket for a day. This paper asks two questions about that
+cross-section. How does the accuracy of prices change with the horizon to resolution? And when some contracts are
+mispriced, who earns from trading them: does it matter more \emph{which} contract a trader ends up holding, or
+whether the trader supplied liquidity (a maker) or demanded it (a taker)?
+
+We study Kalshi, a US exchange for event contracts regulated by the Commodity Futures Trading Commission. Its public
+data identify, for every trade, which side was the aggressor. We build a stratified sample of \nSampleMarkets{}
+settled markets in \nSampleEvents{} events across twelve categories (2024--2026), with hourly quotes over each
+market's life and \nTapeTrades{} million trades with taker side, and we complement it with the complete pre-game tape
+of US sports game lines. The sample describes typical markets in the largest series of each category, not Kalshi's
+dollar volume. Our short answer is: \emph{once horizon is measured from
+the scheduled end, prices show a modest favourite--longshot compression at one week to one month and a small level
+shift toward YES at the mid; on the trade tape, the price of the contract held explains most of the variation in
+returns, for makers and takers alike, and the maker role adds a smaller margin that is positive in every price band (with an interval excluding zero in
+seven of eight).}
+Several of these results are much stronger in 2026 than in 2024--25, and we say so wherever it applies.
+
+\paragraph{Contributions.} The paper makes five contributions.
+
+\emph{(1) A measurement problem and its fix.} Kalshi's \texttt{close\_time} is rewritten when a market closes early,
+and markets that resolve YES close early far more often than markets that resolve NO (in Politics
+\earlyYesPol\% versus \earlyNoPol\%; in Entertainment \earlyYesEnt\% versus \earlyNoEnt\%). Measuring horizon as
+``time before close'' therefore conditions on the outcome. We propose an ex-ante anchor, the scheduled expiration
+minus a series-level settlement buffer estimated only from NO-resolved markets. In the four categories where early
+close is lopsided, the close-time anchor shifts the measured YES premium by \dpJLeakOneD{} points at one day and
+\dpJLeakOneW{} points at one week (joint event bootstrap). The bias works through composition: at one week
+\jOnlyCOneW\% of the close-anchored quotes come from markets that had already closed by the ex-ante decision time.
+The close-time anchor also raises the pooled one-hour slope (\bOneHclose{} versus \bOneH), but that difference arises
+mainly outside the lopsided categories, so we do not attribute it to leakage. Horizon-calibration results that use
+close time \citep[e.g.][]{Le2026} should be read with this in mind.
+
+\emph{(2) A term structure of calibration, by period.} The pooled calibration slope is close to one up to three
+days and about \bOneW{} at one week to one month (prices too compressed toward 50\%). Point estimates at these
+horizons are similar in both periods, though some per-period intervals reach one. The mid exceeds the realised YES
+frequency by \premMin--\premMax{} points at most horizons, but this ``YES premium'' needs careful reading. It sits
+mostly in quotes below 50 cents and in multi-market events, it disappears when YES is valued at the bid, and only
+\shareSingle\% of quotes come from single-question events. \textbf{By period, the premium is significant in
+2024--25 mainly within a day of expiry, while in 2026 it is significant at \nLatePremSig{} of \nPeriodH{} horizons;
+the ten-point premium at three months is a 2026 result} (the period difference there is \pDiffThreeM).
+
+\emph{(3) Price level versus maker role.} On the tape, makers as a group earn \makerAll\% per dollar held to
+settlement and takers \takerAll\%. We classify every position by the price of the contract held. Returns rise
+steeply with that price for both roles: from about $-80$\% to $-100$\% below 5 cents to $+15$\% to $+18$\% at
+70--85 cents. Takers who buy favourites earn high single-digit to double-digit returns, just as makers who end up
+holding favourites do. Within a price band, makers beat takers by \gBandNinetyFive{} points at 95 cents and above,
+\gBandEightyFive{} at 85--95 and \gBandSeventy{} at 70--85 cents, and by about 15 points in the longshot bands, where
+a cent of spread is a large share of the price. A taker who held the makers' mix of bands would have earned
+\makerPL\%, so the role component (\makerRole) accounts for most of the makers' average. That average is
+dollar-weighted and concentrated: the top ten events carry \topTenShare\% of maker profit, and weighting events
+equally gives \makerAllEW\%. Because Kalshi pays interest on open positions, carry is a weak explanation for the
+price-level pattern.
+
+\emph{(4) Sports game lines.} In the complete pre-game tape of seven US leagues the price-level pattern reverses at
+moderate prices. Holders of 50--70 cent favourites lose and holders of 30--50 cent underdogs earn, for makers and for
+takers, while the tails look like the rest of Kalshi.
+
+\emph{(5) Can a new maker earn it?} Simulated one-contract resting orders on the favourite side, placed only on fresh,
+non-marketable quotes and filled under optimistic and pessimistic rules, earn \simFavOneWopt\% per filled dollar at
+one week, several points less than if every order had filled. \textbf{This edge is a 2026 result: in 2024--25 no
+horizon has a return distinguishable from zero} (one week: \simFavOneWtrain\% versus \simFavOneWtest\% in 2026).
+Resting bids on near-certain (95\textcent+) contracts earn about \simNinetyFiveOpt\% per fill with one loss in
+\simNinetyFiveFilled{} fills, but the loss rate that would erase the gain is only \simNinetyFiveBreakEven\%.
+
+We also report three secondary results. Newly listed markets are wide and slightly overconfident in their first hour,
+though the effect is not significant among tight books. Threshold ladders and bracket sets are internally consistent
+after fees (a clean null). And Kalshi's Liquidity Incentive Program scheduled about \$\lipReward{} million of rewards
+for programmes starting between late May and December 2026. We describe the programme but leave its economics to
+future work.
+
+\paragraph{Related literature.} The favourite--longshot bias is one of the oldest regularities in betting markets
+\citep{ThalerZiemba1988}. Explanations range from risk-love and probability misperception
+\citep{SnowbergWolfers2010} to heterogeneous beliefs and bookmaker risk aversion
+\citep{OttavianiSorensen2008,Whelan2024}. In the representative-agent accounts reviewed by
+\citet{SnowbergWolfers2010} the bias is a mapping from prices to expected returns, so it is a property of the
+contract held rather than of who holds it; our decomposition tests how far that holds on an exchange with makers and
+takers. \citet{Manski2006} shows that prediction-market prices need not equal mean beliefs, and
+\citet{WolfersZitzewitz2004} document generally accurate forecasts. \citet{PageClemen2013}, using Intrade, show that
+calibration deteriorates with time to expiration, with prices biased toward 50\%. They argue that, once traders'
+discounting is considered, the long-horizon miscalibration is exploitable only at low discount rates, and they note
+that Intrade paid interest on balances above \$20{,}000 while the long-horizon bias persisted.
+\citet{GebeleMatthes2026} formalise a settlement discount on Polymarket and note that yield-bearing collateral
+flattens the term structure. We measure the term structure on a venue that pays interest on positions, separate the
+slope from the level, and ask who captures each.
+
+Two recent papers study Kalshi directly. \citet{BurgiDengWhelan2026} analyse contracts through April 2025 at daily
+intervals up to ten days before close. They find a strong favourite--longshot bias and average returns of
+$-9.6$\% for makers and $-31.5$\% for takers in the January 2026 version (earlier versions report $-12.0$\% and
+$-31.5$\%). Their model, in which only takers pay fees (the regime that version describes for its sample period), predicts that makers earn more than takers
+but that both show a favourite--longshot pattern, which is what our decomposition finds. \citet{Becker2026} uses 72
+million Kalshi trades to November 2025 and finds gross maker excess returns of $+1.1$\%, with a sign change in 2024.
+\citet{Le2026} decomposes calibration on Kalshi and Polymarket by domain and by trade time to close. Le calibrates
+trade prices, not quote mids at fixed horizons, and his sports domain is dominated by game lines; he finds slopes
+rising from about 1.0 in the last hour to 1.3 beyond a month, and 1.5--1.8 in politics and sports.
+\citet{CardozoRivero2026} show on Polymarket that the favourite--longshot bias depends on aggregating contracts by
+event, so we report event-weighted results throughout. On the maker side, our work connects to adverse selection of
+liquidity providers \citep{GlostenMilgrom1985}, to make/take pricing and liquidity subsidies
+\citep{FoucaultKadanKandel2013,MalinovaPark2015}, to evidence that retail limit orders are adversely selected
+\citep{Linnainmaa2010} and that individual investors' losses come mainly from aggressive orders, while the gains on their passive
+orders fade at longer horizons \citep{Barberetal2009}, and to persistent directional strategies in prediction markets
+\citep{RothschildSethi2016}.
+
+The rest of the paper is organised as follows. Section~\ref{sec:background} describes the exchange.
+Section~\ref{sec:data} sets out the sampling design. Section~\ref{sec:method} defines the estimators.
+Section~\ref{sec:results} presents the results, Section~\ref{sec:discussion} interprets them, and
+Section~\ref{sec:conclusion} concludes.

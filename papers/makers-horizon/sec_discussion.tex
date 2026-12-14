@@ -1,0 +1,83 @@
+\section{Discussion: price level, the maker role, and why both persist}\label{sec:discussion}
+
+\paragraph{Who pays.} Holders of cheap contracts lose heavily, in every category, in both periods and in both
+roles (Table~\ref{tab:poprole}). Takers hold far more of them than makers do, which is why takers lose on average.
+This is the classic favourite--longshot pattern \citep{ThalerZiemba1988,SnowbergWolfers2010}, and it agrees with
+\citet{BurgiDengWhelan2026} and \citet{Becker2026}. What this paper adds is how the pattern looks across horizons.
+At short horizons the calibration slope is close to one, and the mid sits slightly above the YES frequency in
+multi-market events. At one week to one month prices are compressed toward 50\%. Beyond that we cannot say much with
+confidence: the long-horizon level effects differ by period and rest on few events.
+
+\paragraph{Who is paid, and for what.} Two components need to be kept apart. The first is the price level. Whoever ends
+up holding a favourite outside sports, maker or taker, earns a positive return on average, and whoever holds a
+longshot loses. In the accounts reviewed by \citet{SnowbergWolfers2010} the bias is a mapping from price to expected
+return, and on the tape it behaves largely that way. The second is the maker role. At the same price, makers earn
+more than takers in every band, by 0.5--3.5 points on favourites and by much more, in percentage terms, on longshots.
+About a third of this margin is the fee difference; the rest is spread capture net of adverse selection. The
+\citet{BurgiDengWhelan2026} model predicts exactly this combination: makers earn more than takers, and both show a
+favourite--longshot pattern. Because makers hold mostly near-certain contracts, the role margin accounts for most of
+their own positive return, while the price level accounts for most of the difference between the average maker and
+the average taker. Markouts are small, so the makers' profit is realised at settlement rather than through
+short-run price moves.
+
+Two cautions apply to the maker numbers. They are dollar-weighted and concentrated in a few large events, and
+weighting events equally turns the makers' average negative even though the role margin grows. And they describe
+incumbents. The simulation shows that a new maker's fills are adversely selected: orders that fill earn several
+points less than orders that do not, consistent with the adverse selection of limit orders in
+\citet{GlostenMilgrom1985} and \citet{Linnainmaa2010}.
+
+\paragraph{Sports.} In pre-game sports lines the price-level pattern is reversed at moderate prices: 50--70 cent
+favourites are overpriced, for both roles. A plausible reading is that sports flow is dominated by fans backing
+favourites and popular teams, while flow in other markets is dominated by buyers of cheap, lottery-like outcomes. Which
+side is overpriced depends on the clientele, so a single ``buy favourites'' or ``sell longshots'' rule does not
+transfer across categories. This is consistent with \citet{CardozoRivero2026}, who find the pattern on Polymarket in
+politics and crypto but not in sports, and with \citet{Moskowitz2021} on the category-specific nature of
+betting-market anomalies. The maker margin, by contrast, is positive in both.
+
+\paragraph{Why it persists: limits to arbitrage.} Four frictions keep the price-level pattern in place.
+\begin{enumerate}
+\item \emph{Spreads and fees.} At fixed horizons, mean quoted spreads are \spreadMinLong--\spreadMaxLong{} cents at a
+week or more and wider within three days, while the mispricing at the mid is 2--3 cents. A mechanical taker pays half
+the spread plus a fee and loses. Actual takers who buy favourites do better, because they choose when to buy.
+\item \emph{Queue position and adverse selection.} A new maker without queue priority gets the worst of the flow. The
+tape returns of incumbent makers are therefore an upper bound for an entrant.
+\item \emph{Tail risk and capital.} Favourite positions are short volatility: many small gains and rare total losses,
+correlated within events and across related markets. In the 95\textcent+ band one loss cancels about
+\simNinetyFiveWinsPerLoss{} wins, and our sample cannot rule out a loss rate close to break-even.
+\item \emph{Carry is a weak explanation on Kalshi.} Kalshi has paid interest on positions at the cash rate since
+October 2024, so the relevant wedge is the gap between an outside rate and Kalshi's rate. The returns on long-dated NO
+contracts at the mid are several times that wedge. Before interest on positions, long-horizon prices in our 2024--25
+sample were, if anything, lower, as carry predicts, but the difference is imprecise.
+\end{enumerate}
+
+\paragraph{The 2026 concentration.} Several results are stronger in 2026: the YES premium beyond a day, the
+three-month premium, and the simulated favourite-side edge. The tape's favourite returns and role margin, by
+contrast, appear in both periods. Three explanations are possible, and our data cannot separate them. (i) Kalshi's
+retail flow grew enormously in 2026. (ii) The 2024--25 sample is smaller and composed differently, with more Economics
+and fewer long political ``by date'' markets; composition checks narrow the three-month gap but do not close it. (iii)
+The 2026 estimates are a favourable draw, given the many cells we examine. A forward test on 2027 data is the natural
+next step.
+
+\paragraph{Implications.} For forecast users, the mid of a Kalshi market slightly overstates YES in multi-market
+events, and medium-horizon prices are mildly compressed; recalibration helps little out of sample. For market design,
+the role margin is positive in every price band, while the price-level losses fall on whoever holds longshots. A
+liquidity subsidy therefore pays makers for a role that already earns a margin; whether it tightens longshot quotes is
+an empirical question for order-book data. For researchers, horizon must be measured from a scheduled time, not from
+an outcome-dependent close, and maker--taker comparisons should hold the price of the contract fixed.
+
+\section{Conclusion}\label{sec:conclusion}
+
+Measured from the scheduled end, Kalshi prices are close to calibrated in slope within three days and mildly
+compressed toward 50\% at one week to one month. The mid sits a few points above the YES frequency, mostly in
+multi-market events and below 50 cents; the bid shows no such premium, and in 2024--25 the premium is significant
+mainly within a day of expiry. On the trade tape, the price of the contract held governs returns for makers and takers
+alike: favourites earn and longshots lose outside sports, and the reverse holds at moderate prices in sports game
+lines. At the same price, makers earn a margin over takers in every band, which accounts for most of the makers'
+dollar-weighted return. That return is concentrated in a few large events and is negative when events are weighted
+equally. A new entrant posting resting orders on the favourite side would have earned a positive return after
+adverse selection in 2026, but not distinguishably so in 2024--25. The main limitations are the sample (the largest
+series of each category, a smaller 2024--25 component, and quotes rather than dollar volume as the unit), hourly
+quotes that cannot resolve queue position, one-contract simulated orders that say nothing about capacity, and a
+maker-fee history that is only partly documented. The most useful next steps are a forward test on 2027 markets,
+order-book recordings that measure queue position and the competition for liquidity rewards, and a comparison with
+venues where collateral earns no interest.

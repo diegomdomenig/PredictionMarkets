@@ -1,0 +1,743 @@
+\section{Results}\label{sec:results}
+
+\subsection{Close time leaks the outcome}\label{sec:leak}
+
+Table~\ref{tab:early} reports, for the whole universe, how often a market stopped trading more than an hour before
+its scheduled end, separately for markets that resolved YES and NO. Across all markets the rates are similar
+(\earlyYesAll\% versus \earlyNoAll\%), because most volume is in ladders and brackets whose markets all close
+together. But in categories built around ``Will $X$ happen (by $D$)?'' questions the asymmetry is large. In
+Politics \earlyYesPol\% of YES markets closed early against \earlyNoPol\% of NO markets. In Entertainment the rates are
+\earlyYesEnt\% and \earlyNoEnt\%, and in Science and Technology \earlyYesSci\% and \earlyNoSci\%. When these markets
+close early they typically do so days or weeks before the scheduled end (last column).
+
+\begin{table}[t]
+\centering
+\caption{Early close by category and outcome (universe)}\label{tab:early}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l r r rr rr r}
+\toprule
+& & & \multicolumn{2}{c}{Closed $>$1 hour early (\%)} & \multicolumn{2}{c}{Closed $>$1 day early (\%)} & Median days \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Category & Markets & YES (\%) & YES & NO & YES & NO & early (YES) \\
+\midrule
+\inputtab{tables/tab_earlyclose.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} Universe of settled binary markets (2024--2026). ``Early'' means the market's
+\texttt{close\_time} precedes its ex-ante scheduled end $A$ (equation~\ref{eq:anchor}) by more than one hour (one
+day). The last column is the median number of days by which early-closing YES markets closed before $A$. ``Sports
+futures'' here are season-long markets only (Section~\ref{sec:data}).
+\end{minipage}
+\end{table}
+
+Within events that contain both YES- and NO-resolved markets (\nWithinEvents{} events), the YES and NO markets share
+the same $E$ in \withinEsame\% of cases, so $E$ is not updated on resolution. This check is informative mainly for
+ladders and brackets; for single-question ``by date'' markets we rely on the fact that $E$ is published at listing.
+The buffer $\beta_s$ is not constant in every series (Section~\ref{sec:method}); dropping the \nBufDispersed{} series
+where it is dispersed leaves the results unchanged (Table~\ref{tab:robust}).
+
+The consequence of anchoring on close time is a look-ahead bias. Take a ``by date'' market that resolves YES on day
+10 of a 30-day window. Anchored on \texttt{close\_time}, its ``one-day'' quote is taken on day 9, and its
+``one-hour'' quote is often taken after the news has broken but before trading stopped. Anchored on the scheduled
+end, the same market simply drops out of the one-day and one-hour horizons, because it is no longer open.
+Table~\ref{tab:leakpaired} and Figure~\ref{fig:leak} measure the effect in the four categories where YES markets close
+early far more often than NO markets (\leakyCats). The close-time anchor lowers the measured YES premium at every
+horizon from one hour to one month; the change is \dpJLeakOneD{} points at one day and \dpJLeakOneW{} points at one week, in a
+joint bootstrap that resamples the same events in both panels. Under the scheduled-end anchor YES is overpriced by
+\pAJLeakOneW{} points at one week; under the close-time anchor the premium is \pCJLeakOneW{} points.
+
+The bias works through which markets enter the panel, not through the prices of the markets in both panels. When
+we compare only market--horizon pairs present under both anchors, the premium difference is within half a point of
+zero (column ``Paired''). Instead, \jOnlyCOneD--\jOnlyCOneW\% of the close-anchored quotes come from markets that are
+absent under the ex-ante anchor because they had already closed, and \jOnlyCYesOneM--\jOnlyCYesOneH\% of those
+markets resolved YES. Their close-anchored quotes are taken after the news, at prices near one, which hides the
+fact that YES traded too high before the news.
+
+The close-time anchor also raises the pooled one-hour slope, from \bOneH{} to \bOneHclose{} (last column). We do
+not attribute this to outcome leakage: in the four lopsided categories the slope difference is
+\dbJLeakOneH{}, while in the other categories it is \dbJNonLeakOneH. It comes from categories such as Mentions and
+Elections, where markets of both outcomes close early, so that ``one hour before close'' is simply a different point
+in time from ``one hour before the scheduled end''. The close-time anchor also lowers the premium in those categories
+at one hour (\dpJNonLeakOneH{} points), for the same reason.
+
+\begin{table}[t]
+\centering
+\caption{Scheduled-end versus close-time anchor in the four lopsided categories}\label{tab:leakpaired}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l r r rr lll l}
+\toprule
+& Events & Close-only & \multicolumn{2}{c}{YES premium (pts)} & \multicolumn{3}{c}{Close minus $A$: premium (pts)} & Close minus $A$: \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+Horizon & ($A$ / close) & quotes (\%) & Anchor $A$ & Close & Joint & Paired & Other categories & slope, all categories \\
+\midrule
+\inputtab{tables/tab_leak_paired.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} Lopsided categories: \leakyCats. ``Close-only
+quotes'': share of close-anchored quotes from markets that have no quote at the same horizon under anchor $A$
+(mostly because they had closed before $A - h$). ``Joint'': difference between the full panels, with the same
+resampled events in both panels in each of 500 bootstrap replications. ``Paired'': only market--horizon pairs present
+under both anchors. ``Other categories'': joint difference in the remaining eight categories. Last column: joint
+difference in the pooled calibration slope $b$. Brackets: 95\% event-bootstrap intervals.
+\end{minipage}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_leakage.pdf}
+\caption{\textbf{Close time leaks the outcome.} (a) Share of markets in the universe that closed more than one hour
+before their scheduled end, by category and outcome. (b) Calibration slope $b$ of the hourly mid (equation~\ref{eq:calib})
+and (c) YES premium (mid minus outcome, in points) by horizon, in the categories where YES markets close early far
+more often than NO markets (\leakyCats). Filled circles: horizon measured from the ex-ante scheduled end $A$. Open
+squares: horizon measured from \texttt{close\_time}, which is rewritten on early close. Bars are 95\% confidence
+intervals from 500 bootstrap resamples of events.}\label{fig:leak}
+\end{figure}
+
+\subsection{The term structure of calibration}\label{sec:calib}
+
+Table~\ref{tab:calib} and Figure~\ref{fig:term} report the calibration of the mid by horizon, pooled over
+categories and periods, with horizon measured from the scheduled end. Table~\ref{tab:calibperiod} splits each
+horizon by the year in which the quote was taken and reports a bootstrap test of the difference.
+
+\begin{table}[t]
+\centering
+\caption{Calibration of the mid by horizon (all categories, both periods)}\label{tab:calib}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l rr rl rl rl}
+\toprule
+& & & \multicolumn{2}{c}{Slope $b$} & \multicolumn{2}{c}{Intercept $a$} & \multicolumn{2}{c}{YES premium (pts)} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Horizon & Events & Quotes & Est. & 95\% CI & Est. & 95\% CI & Est. & 95\% CI \\
+\midrule
+\inputtab{tables/tab_calib_pooled.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} Logistic recalibration $\Pr(Y=1)=\Lambda(a + b\,\mathrm{logit}\,m)$ of the hourly-candle mid $m$
+at $t=A-h$. $b>1$: prices too compressed toward 50\%. $a<0$: at a mid of 50 cents YES happens less often than the
+price implies. YES premium: mean of $m - Y$ in price points. Confidence intervals: 500 bootstrap resamples of
+events. Unweighted: each sampled quote counts once (Section~\ref{sec:data}).
+\end{minipage}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_term_structure.pdf}
+\caption{\textbf{Term structure of calibration.} (a) Calibration slope $b$ and (b) YES premium (mean of mid minus
+outcome, in points) by horizon before the scheduled end, pooled (black) and by the year the quote was taken
+(2024--25 open squares, 2026 triangles). Bars are 95\% event-bootstrap confidence intervals; arrows mark intervals
+that extend beyond the plotted range.}\label{fig:term}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Calibration by period of the quote, with a test of the difference}\label{tab:calibperiod}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l r lll lll}
+\toprule
+& Events & \multicolumn{3}{c}{Slope $b$} & \multicolumn{3}{c}{YES premium (pts)} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Horizon & (24--25 / 26) & 2024--25 & 2026 & Difference & 2024--25 & 2026 & Difference \\
+\midrule
+\inputtab{tables/tab_calib_period.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} Quotes are assigned to a period by the date on
+which they were taken, $t = A - h$. Difference: 2026 minus 2024--25, from a joint bootstrap that resamples events
+within each period (500 replications). Twelve months is omitted because 2026 has too few quotes.
+\end{minipage}
+\end{table}
+
+\emph{Compression at one week to one month.} The pooled slope is statistically indistinguishable from one at six
+hours to three days. It is \bOneW{} [\bOneWlo, \bOneWhi] at one week and about 1.2 at two weeks and one month.
+Beyond three months it is about one (\bThreeM{} at three months), with wide intervals. By period, the one-week to
+one-month slopes lie between 1.13 and 1.25, and five of the six intervals exclude one (the exception is 2026 at one
+month). No slope difference between periods is significant. The one-hour slope of \bOneH{} reflects 2026 (\bLateOneH)
+more than 2024--25 (\bEarlyOneH).
+
+\emph{A level shift toward YES at the mid.} Pooled, the YES premium is between \premMin{} and \premMax{} points at
+horizons up to six months, and its interval excludes zero at \nPremSig{} of the ten horizons (at two weeks the lower
+bound is just below zero; at six and twelve months the intervals are wide). The intercept $a$ is negative at every
+horizon up to three months, and significantly so at all of them except two weeks: at a mid of 50 cents, YES happens
+less often than priced. \textbf{The period split qualifies this.} In 2024--25 the premium is significant at
+\earlyPremSigList{} only (at six months the lower bound is 0.0). In 2026 it is significant at \nLatePremSig{} of
+\nPeriodH{} horizons. The difference between the periods is significant at only \nDiffPremSig{} horizons. At six
+hours the 2024--25 premium is the larger (Table~\ref{tab:calibperiod}; at one hour the difference, 2026 minus
+2024--25, is \pDiffOneH).
+At three months the 2026 premium is the larger, \pLateThreeM{} against \pEarlyThreeM{} (difference \pDiffThreeM). At
+six months the order reverses, on 22 events in 2026. The three-month gap is partly composition: without Economics the
+two periods give \premThreeMNoEconEarly{} and \premThreeMNoEconLate; restricted to the \nBothCats{} categories present in
+both periods, they give \premThreeMBothCatsEarly{} and \premThreeMBothCatsLate. We read the three-month premium as a
+2026 result, estimated on 62 events, not as a stable feature of the market.
+
+\emph{Where the premium sits.} Table~\ref{tab:level} asks what the premium is made of. Four results stand out.
+First, it is concentrated below 50 cents: \lvCheapDays{} points at one to three days for mids under 50 cents, against
+\lvDearDays{} above. The mean mid in the panel is \meanMid{} cents, and \shareCheap\% of quotes are below 50 cents.
+Second, it lies within the spread. Valuing YES at the bid, the price at which YES can be sold, gives a negative
+premium at short horizons (\lvBidShort{} at up to six hours) and about zero at longer ones. Third, it survives tight
+books: with spreads of at most 5 cents the premium is still positive, with an interval above zero, in every horizon
+bin, so it is not an artefact of mids in nearly empty books. Fourth, it comes from multi-market events. Only \shareSingle\% of quotes
+come from single-question events, and there the premium is indistinguishable from zero up to one month and
+\lvSingleMonths{} at three to twelve months (47 events). Threshold ladders show \lvLadderShort{} points at short
+horizons. Mutually exclusive brackets show essentially none, so the overround of bracket mids (Section~\ref{sec:lip})
+does not drive the result. The largest contribution comes from other multi-market events (multi-candidate and
+multi-outcome lists: \lvMultiDays{} at one to three days), where YES on one line is not ``the event happens'' in any
+behavioural sense. We therefore do not describe the premium as a general ``nothing happens'' effect. Only in
+single-question events at three months or more is that reading available, and it rests on 47 events.
+
+\begin{table}[t]
+\centering
+\caption{The YES premium by price measure, price side and event structure}\label{tab:level}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l llll}
+\toprule
+& $\le$ 6 hours & 1--3 days & 1 week--1 month & 3--12 months \\
+\midrule
+\inputtab{tables/tab_level.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} YES premium in points (mean of price minus outcome), 95\% event-bootstrap
+interval and events in parentheses; horizons within a bin are pooled. ``Bid'': the best YES bid instead of the mid.
+Event structure from the universe: single-market events; threshold ladders (``above/below $k$'' strikes);
+brackets (mutually exclusive ranges); other multi-market events (candidates, outcomes, lists). Last row: intercept
+$a$ of the pooled recalibration. ``--'': fewer than 15 events.
+\end{minipage}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_reliability.pdf}
+\caption{\textbf{Reliability diagrams by horizon.} Share of markets resolving YES against the mid, in eight price
+bins (0--5, 5--15, 15--30, 30--50, 50--70, 70--85, 85--95, 95--100\textcent), for quotes taken at the horizons
+indicated before the scheduled end, pooled over categories. Bins with fewer than 20 quotes are omitted. The dotted
+line is perfect calibration. Bars are 95\% event-bootstrap intervals.}\label{fig:rel}
+\end{figure}
+
+The reliability diagrams in Figure~\ref{fig:rel} show the same pattern: a mild S around the diagonal at one week to
+one month (compression), and realised frequencies below prices in the 15--50 cent range at most horizons. As a
+forecasting check, the analysis plan called for a recalibration fitted on 2024--25 quotes and scored on 2026 quotes
+(Appendix Table~\ref{tab:oos}). It lowers the Brier score by at most \oosBrierGain\% (at one week to one month),
+does not help within six hours, and worsens the log loss at three to twelve months. The compression is real but small
+in forecasting terms.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_calib_heatmap.pdf}
+\caption{\textbf{Calibration slope by category and horizon.} Each cell shows the slope $b$ of
+equation~\eqref{eq:calib} at a single horizon. Bold with an asterisk: the 95\% event-bootstrap interval excludes one
+and fewer than 5\% of bootstrap fits failed; $\ddagger$: 5\% or more failed (near-separation; not counted as
+significant). Cells with fewer than 15 events are blank; ``$>$3'' marks near-separation. Colour is on a log scale
+(red: compressed, $b>1$; blue: too extreme, $b<1$). Single horizons are noisier than the horizon bins of
+Table~\ref{tab:calibcat}, so a cell can be significant here and not there.}\label{fig:heat}
+\end{figure}
+
+\paragraph{By category.} Figure~\ref{fig:heat} and Table~\ref{tab:calibcat} break calibration down by category.
+Grouping horizons into four bins (Table~\ref{tab:calibcat}), \nCatCellsSig{} of the \nCatCells{} category $\times$
+horizon cells have a slope interval that excludes one, all of them above one. If every true slope were one, about two
+would be expected by chance. \nCatCellsFail{} cells with near-separated bootstrap fits are flagged and not counted.
+The compressed cells are concentrated in a few categories: Economics at short horizons (1.53 within six hours of a
+data release), Elections at every horizon up to a month (1.34--1.52), Commodities, and the heterogeneous ``Other''
+category. In the binned table, Politics and season-long sports futures are not significantly compressed in any bin.
+\citet{Le2026} reports slopes of about 1.5--1.8 for Kalshi politics beyond six hours and 1.74 for sports beyond a
+month. His object differs from ours in three ways: he calibrates trade prices by trade time to close, while we
+calibrate quote mids at fixed horizons from the scheduled end; his sports domain is dominated by game lines, while
+our sports futures are season-long markets; and our Politics category excludes elections. The YES premium is largest
+in Mentions (7--9 points at horizons up to one month) and at long horizons in Entertainment, Politics and
+Science/Technology (7--12 points, on 25--28 events each).
+
+\begin{table}[t]
+\centering
+\caption{Calibration by category and horizon}\label{tab:calibcat}
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l rrr rrr rrr rrr}
+\toprule
+& \multicolumn{3}{c}{$\le$ 6 hours} & \multicolumn{3}{c}{1--3 days} & \multicolumn{3}{c}{1 week--1 month} & \multicolumn{3}{c}{3--12 months} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+Category & $b$ & $\pi$ & Ev. & $b$ & $\pi$ & Ev. & $b$ & $\pi$ & Ev. & $b$ & $\pi$ & Ev. \\
+\midrule
+\inputtab{tables/tab_calib_cat.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} $b$: calibration slope; $^\dagger$: 95\% event-bootstrap interval excludes one and
+fewer than 5\% of bootstrap fits failed; $^\ddagger$: 5\% or more of the fits failed (near-separation), not counted
+as significant. $\pi$: YES premium in points. Ev.: events. Horizons within a bin are pooled, so a market can
+contribute several quotes; the bootstrap resamples whole events. Cells with fewer than 15 events are omitted.
+\end{minipage}
+\end{table}
+
+\paragraph{Robustness.} Table~\ref{tab:robust} re-estimates the pooled slope and premium under alternative choices:
+anchoring on $E$ without the buffer, requiring a spread of at most 10 cents, dropping the 2024--25 top-up, dropping
+the series with a dispersed buffer, and weighting quotes by approximate inverse inclusion probabilities (which
+account for the size-biased draw; Section~\ref{sec:data}). At one week to one month the slope stays between
+\bRobMin{} and \bRobMax{} in every variant. The premium is positive at most horizons in every variant, and the
+inverse-probability weights make it noisier, because a handful of high-frequency series carry most of the weight.
+
+\begin{table}[t]
+\centering
+\caption{Robustness of the calibration term structure}\label{tab:robust}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l rrrrrrrrrr}
+\toprule
+Variant & 1h & 6h & 1d & 3d & 1w & 2w & 1m & 3m & 6m & 12m \\
+\midrule
+\multicolumn{11}{l}{\emph{Panel A: calibration slope $b$}} \\
+\inputtab{tables/tab_calib_robust.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} ``Anchor $E$'' uses the expected expiration
+time without subtracting the series buffer. ``Spread $\le$ 10\textcent'' keeps quotes with a spread of at most 10
+cents. ``Original sample only'' drops the 2024--25 top-up. ``Drop series with dispersed buffer'' drops the
+\nBufDispersed{} series in which $E - \text{close}$ of NO markets varies by more than a day. ``Approx.\
+inverse-inclusion weights'' weights each quote by the inverse of its market's approximate inclusion probability.
+``Anchor close\_time'' is the leaky specification, shown for comparison.
+\end{minipage}
+\end{table}
+
+\subsection{Taking liquidity at fixed horizons, and carry}\label{sec:carry}
+
+Could a trader who takes liquidity at fixed horizons profit from these patterns? Table~\ref{tab:taker} and
+Figure~\ref{fig:taker} buy one side of every quoted market at $t = A - h$ and hold it to settlement. Valued at the
+mid, the favourite side earns \midFavMinShort--\midFavMaxShort\% per dollar at horizons up to one week, and NO earns
+\noMidMin--\noMidMax\% at most horizons up to six months. Bought at the ask after the taker fee, the favourite side
+loses at every horizon (between \takerFavMax\% and \takerFavMin\%), with an interval entirely below zero at
+\negHorizons. The arithmetic is simple. Mean quoted spreads are \spreadMinShort--\spreadMaxShort{} cents within three
+days and \spreadMinLong--\spreadMaxLong{} cents at a week or more (Table~\ref{tab:taker}); half of that plus a fee of
+up to 1.75 cents exceeds the 2--3 cents of mispricing at the mid. This is a statement about a mechanical strategy,
+not about the takers who actually trade, whose returns Section~\ref{sec:pop} examines.
+
+\begin{table}[t]
+\centering
+\caption{Buying at the ask versus valuing at the mid, by horizon}\label{tab:taker}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l rrr ll r l ll}
+\toprule
+& & & & \multicolumn{2}{c}{Favourite side} & Days & Longshot & \multicolumn{2}{c}{NO side} \\
+\cmidrule(lr){5-6}\cmidrule(lr){9-10}
+Horizon & Events & Fav.\ mid (\textcent) & Spread (\textcent) & At mid (\%) & At ask (\%) & to $E$ & At ask (\%) & At mid (\%) & At ask (\%) \\
+\midrule
+\inputtab{tables/tab_taker.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} At $t=A-h$, buy one contract on the favourite side (YES if mid $\ge 0.5$, else NO), on the
+longshot side, or always NO, and hold to settlement. ``At mid'': payoff minus mid, per dollar of mid, no fee. ``At
+ask'': payoff minus ask minus the taker fee in force at $t$, per dollar of ask. Returns are ratios of sums;
+brackets give 95\% event-bootstrap intervals. Days to $E$: mean time from $t$ to the scheduled expiration, which
+exceeds $h$ by the settlement buffer. Spread: mean quoted spread.
+\end{minipage}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_taker.pdf}
+\caption{\textbf{The spread is larger than the mispricing at the mid.} Return per dollar held to settlement of (a)
+the favourite side and (b) the NO side, bought at time $t=A-h$, valued at the mid (circles) or bought at the ask after
+the taker fee (squares). Bars are 95\% event-bootstrap intervals.}\label{fig:taker}
+\end{figure}
+
+\paragraph{Carry.} On a venue where collateral earns nothing, a contract that pays \$1 in a year must trade below its
+probability simply because the buyer forgoes interest, which pushes long-dated prices below fair value. Since 10
+October 2024 Kalshi has paid interest on open positions, valued at the last traded price, at the same rate as on cash
+(4.05\% at launch, 3.50\% in December 2026; \citealp{KalshiInterest2024,KalshiAPY2026}). An investor who buys at $p$
+earns interest on the mark-to-market value $M_s$ instead of on $p$; the difference, $r_K\int_t^T (M_s - p)\,ds$, is
+second order (under 0.9\% of the position for a three-month favourite even if the mark jumped to 0 or 1 on the first
+day). What remains is the spread between an investor's outside rate and Kalshi's rate, a percentage point or two a
+year. The NO side valued at the mid earns \noMidOneM\% over a month to the scheduled expiration (about
+\annNoMidOneM\% annualised) and \noMidThreeM\% over three months (\annNoMidThreeM\% annualised, with an interval that
+reaches zero). These are several times larger than any plausible carry wedge. Two qualifications apply. First,
+\sharePreInterest\% of the 2024--25 quotes at three to twelve months predate interest on positions. Splitting them,
+the long-horizon premium is \premPreInterest{} before 10 October 2024 (\nPreInterest{} events) and
+\premPostInterest{} after (\nPostInterest{} events). That is lower before interest, the direction carry predicts,
+but the intervals overlap widely. Second, \citet{PageClemen2013} already note that Intrade paid interest on balances
+over \$20{,}000 and that the long-horizon bias persisted, and they discuss discount rates above bank rates, for
+example from a preference for gambling.
+
+\subsection{Price level or maker role? The trade tape}\label{sec:pop}
+
+The tape identifies the maker of every trade, so we can ask who earns from trading at these prices. Across the
+\nTapeTrades{} million sampled trades (\nTapeContracts{} million contracts), makers earn \makerAllCI\% per dollar held
+to settlement and takers \takerAll\%. These are contract-weighted, and the difference mixes two things: which
+contracts each side holds, and the price each side pays. Table~\ref{tab:poprole} and Figure~\ref{fig:pop} separate
+them by classifying every position by the price of the contract held.
+
+\begin{table}[t]
+\centering
+\caption{Maker and taker returns by the price of the contract held (trade tape)}\label{tab:poprole}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l r l r r l r ll}
+\toprule
+Holding & \multicolumn{3}{c}{Makers holding this price} & \multicolumn{3}{c}{Takers holding this price} & \multicolumn{2}{c}{Maker minus taker (pts)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-9}
+price (\textcent) & Cost (\$m) & Return (\%) & Ev.-wt. & Cost (\$m) & Return (\%) & Ev.-wt. & Contract-weighted & Event-weighted \\
+\midrule
+\inputtab{tables/tab_pop_role.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} Every sampled trade with taker side, non-game
+markets. Each trade creates a maker position and a taker position in opposite contracts; each is classified by the
+price of the contract held and kept to settlement, after the fees in force at the trade. Return: total profit over
+total cost. ``Ev.-wt.'': mean over events of each event's return in the cell. Maker minus taker, contract-weighted:
+$R_b^M - R_b^T$; ``All'' row: the average over bands weighted by the bands' total cost. Event-weighted: mean over
+events with both roles in the band; ``All'' row weights bands by the number of such events. Returns below
+$-100$\% arise because the fee is paid on top of the price. Brackets: 95\% event-bootstrap intervals.
+\end{minipage}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_pop_band_hz.pdf}
+\caption{\textbf{The price of the contract held matters most; the maker role adds a margin.} Return per dollar held to
+settlement by the price of the contract held, for makers (filled circles) and takers (open squares). (a)
+Contract-weighted; (b) event-weighted. Sampled trade tape of non-game markets, both periods. Bars are 95\%
+event-bootstrap intervals.}\label{fig:pop}
+\end{figure}
+
+\emph{The price level dominates.} For both roles, returns rise steeply with the price of the contract held. Holders of
+contracts below 15 cents lose most of their stake (makers \mBandLt\% and \mBandFive\%, takers \tBandLt\% and
+\tBandFive\%). Holders of 70--85 cent favourites earn \mBandSeventy\% (makers) and \tBandCISeventy\% (takers), and
+holders at 85--95 cents earn \mBandEightyFive\% and \tBandCIEightyFive\%. Takers who buy favourites are paid, as
+makers holding favourites are. This is the favourite--longshot pattern as a mapping from the price held to the
+expected return, in line with the representative-agent accounts in \citet{SnowbergWolfers2010}. It holds at every horizon (Appendix Table~\ref{tab:pophz}) and in both
+periods (Appendix Table~\ref{tab:poprolep}): takers holding 70--85 cents earn \tEarlyBandSeventy\% in 2024--25 and
+\tLateBandSeventy\% in 2026.
+
+\emph{The maker role adds a margin at every price.} Within each band the maker earns more than the taker holding the
+same price. The gap is \gBandNinetyFive{} points at 95 cents and above, \gBandEightyFive{} at 85--95 and
+\gBandSeventy{} at 70--85 cents. In the cheap bands it is 14--17 points (\gBandFifteen{} at 15--30 cents), because
+there a cent of spread is a large share of the price. The interval excludes zero in seven of the eight bands (not at
+50--70 cents). A regression of event $\times$ band $\times$ role returns on band fixed effects and a maker indicator
+gives a maker coefficient of \regRoleDollar{} points dollar-weighted and \regRoleEqual{} with equal weights, which
+are dominated by the cheap bands.
+
+\emph{Decomposition.} Equation~\eqref{eq:decomp} splits the makers' average. A taker holding the makers' mix of
+bands would have earned \makerPL\%: makers hold mostly near-certain contracts, where returns per dollar are small for
+everyone. The role component is \makerRole{} points, about \roleShare\% of the makers' \makerAll\%. Fees explain
+part of it: gross of all fees the role component is \makerRoleGross{}. The comparison with takers as a group is
+different. Takers lose on average (\takerAll\%) mainly because they hold many more longshots, so the price level
+explains most of the maker--taker gap in averages, while the role explains most of the makers' own positive return.
+
+\emph{Event weighting and concentration.} The contract-weighted aggregate describes a few very large events. The ten
+largest events by maker profit (three 2024 election markets, four Fed decisions and the 2025 New York mayoral race) carry
+\topTenShare\% of maker profit, and 95\textcent+ positions are \costShareNinetyFive\% of maker cost. Weighting events
+equally, the makers' average return is \makerAllEW\%, against \takerAllEW\% for takers. The median event return of
+makers is \medEventRet\%, and makers earn money in \shareEventsPos\% of events; the event-weighted mean is negative
+mainly because of events in which makers ended up long longshots that lost. The role gap is larger under event weighting
+(\roleGapEW{} points). The contract-weighted maker return is robust to dropping the largest events (\looOne\%,
+\looFive\%, \looTen\% and \looTwenty\% after dropping the top 1, 5, 10 and 20 events) and to dropping any one category
+(\locMin\% without \locMinCat{} to \locMax\% without \locMaxCat).
+
+\emph{Fees and periods.} Kalshi's maker-fee history is only partly documented (Section~\ref{sec:background}). The
+makers' return is \makerAllNoMaker\% if makers never paid fees and \makerAllCurrent\% under today's fees on every
+trade, against \makerAllCI\% under our fee history. By trade time, makers earn \makerEarly\% in 2024--25 and
+\makerLate\% in 2026, and the role gap is \roleGapEarly{} and \roleGapLate{} points.
+
+\begin{table}[t]
+\centering
+\caption{Returns of NO holders and YES holders, by role and horizon}\label{tab:popside}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l ll ll}
+\toprule
+& \multicolumn{2}{c}{Holding NO} & \multicolumn{2}{c}{Holding YES} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Time to scheduled end & Maker (\%) & Taker (\%) & Maker (\%) & Taker (\%) \\
+\midrule
+\inputtab{tables/tab_pop_side.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} Sampled trade tape, both periods. Contract-weighted
+return per dollar held to settlement, after fees in force; brackets are 95\% event-bootstrap intervals. Horizon: $A$
+minus trade time. Appendix Table~\ref{tab:poptrunc} repeats the maker columns without truncated tapes.
+\end{minipage}
+\end{table}
+
+\paragraph{YES and NO.} Table~\ref{tab:popside} splits positions by the contract held. Holders of NO earn and holders
+of YES lose, for both roles, and the role margin is visible on both sides. Makers holding NO earn \holdNoMShort\%
+within a day of the end and \holdNoMLong\% at three months or more; takers holding NO earn less, with intervals that
+include zero at most horizons. Takers holding YES lose at every horizon (\holdYesTShort\% within a day). Makers
+holding YES lose less, and at three months or more their interval includes zero (\holdYesMLong\%). Truncated tapes,
+which over-represent trades near expiry, do not change these patterns (Appendix Table~\ref{tab:poptrunc}).
+
+\paragraph{Actual takers versus the fixed-horizon strategy.} Section~\ref{sec:carry} found that buying favourites at
+the ask at fixed horizons loses money, while the tape shows takers who buy favourites earning. The two describe
+different trades. Appendix Table~\ref{tab:takerrec} values each taker's purchase at the mid of the last fresh quote
+before the trade. Takers buying 70--85 cent contracts pay an effective half-spread of about \recHalfSeventy{} cents,
+and at the pre-trade mid their purchases would have earned \recMidSeventy\%, far more than the 2--3\% that a
+favourite earns at the mid at a random fixed time. Actual takers choose when and what to buy, and their favourite
+purchases are made when favourites are cheap (a median of about a week before the scheduled end). Their losses come
+from cheap contracts.
+
+\paragraph{By category.} Table~\ref{tab:popcat} reports returns by category. The maker return is positive in all
+\nCat{} categories, with an interval excluding zero in \nCatPosSig. The band-adjusted role gap is positive in all
+\nCatGapPos{} and its interval excludes zero in \nCatGapSig. One-day markouts are small (within $\pm$2 cents) except in
+Commodities (\mkCommodities{} cents in the maker's favour). The makers' profit is realised mostly at settlement, not
+through short-run price moves.
+
+\begin{table}[t]
+\centering
+\caption{Returns by category (trade tape)}\label{tab:popcat}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l rr r l r r l r}
+\toprule
+& Contracts & & Mean & \multicolumn{2}{c}{Maker return (\%)} & Taker & Role gap & 1-day \\
+\cmidrule(lr){5-6}
+Category & (m) & Events & $q$ (\textcent) & Contract-wt. & Event-wt. & (\%) & (pts) & markout (\textcent) \\
+\midrule
+\inputtab{tables/tab_pop_cat.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} Mean $q$: contract-weighted maker purchase price.
+Role gap: maker minus taker return within holding bands, averaged with the bands' total cost as weights (as in the
+``All'' row of Table~\ref{tab:poprole}). 1-day markout: mid of the maker's contract one day after the trade minus $q$,
+contract-weighted, in cents, from fresh quotes only; missing when the window extends past the scheduled end.
+Brackets: 95\% event-bootstrap intervals.
+\end{minipage}
+\end{table}
+
+\subsection{Sports game lines}\label{sec:sports}
+
+Sports game-winner markets are Kalshi's largest category by volume, and they are not in the sample above. We analyse
+them with a complete archive: every pre-game trade in \nSportsGames{} games in seven US leagues, about
+\nSportsContracts{} billion contracts. Table~\ref{tab:sports} reports returns by the price of the contract held. At
+moderate prices the price-level pattern is reversed. Makers holding 30--50 cent underdogs earn
+\sportsThirtyFiftytrain\% \sportsThirtyFiftytrainCI{} in 2025 and \sportsThirtyFiftytest\% \sportsThirtyFiftytestCI{} in
+2026. Makers holding 50--70 cent favourites lose \sportsFiftySeventytrain\% and \sportsFiftySeventytest\%; each
+period's interval includes zero, but the pooled loss is \sportsMakerFavPooled\%. Takers show the same reversal: those
+holding 50--70 cent favourites lose \sportsTakerFav\% \sportsTakerFavCI{}, and those holding 30--50 cent underdogs earn
+\sportsTakerDog\% \sportsTakerDogCI. In the tails sports looks like everything else: holders of near-certain contracts
+earn small positive returns and holders of long shots lose. Overall, sports makers roughly break even
+(\sportsMakerTrain\% and \sportsMakerTest\%).
+
+\begin{table}[t]
+\centering
+\caption{Sports game lines: returns by the price of the contract held, pre-game}\label{tab:sports}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l r ll l}
+\toprule
+Holding & Maker contracts & \multicolumn{2}{c}{Makers holding this price (\%)} & Takers holding this \\
+\cmidrule(lr){3-4}
+price (\textcent) & (m) & 2025 & 2026 & price, pooled (\%) \\
+\midrule
+\inputtab{tables/tab_sports.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} Every trade before the scheduled start in the
+settled game-winner markets of the NBA, NFL, NCAA men's basketball, NHL, MLB, NCAA football and WNBA, April
+2025--December 2026, by the year of the game. Returns per dollar held to settlement after the fees in force at the
+trade; contract-weighted; brackets are 95\% bootstrap intervals over games.
+\end{minipage}
+\end{table}
+
+Short-dated sports markets outside game lines (game props, matches and pre-packaged multi-leg combinations; excluded
+from the main sample) look like the non-sports categories. On their \ssEvents{} sampled events makers earn \ssMaker\%
+and takers \ssTaker\%, and pre-packaged combinations account for \ssPrePackPnl\% of maker profit there. The lesson is
+that the price-level pattern depends on the clientele of the market. Sports game lines attract flow that overpays for
+moderate favourites; most other markets attract flow that overpays for cheap contracts. The maker margin is positive
+in both.
+
+\subsection{Can a new liquidity provider earn it?}\label{sec:sim}
+
+Tape returns describe the makers who actually traded, with their queue priority and their choices of when to quote.
+A new entrant would join the back of the queue and would be filled disproportionately when the price moves against
+it. Table~\ref{tab:sim} reports the returns of simulated one-contract resting orders. Of \nSimCandidates{} candidate
+orders, \shareStale\% were dropped because the latest quote was more than two hours old, and \shareMarketable\% of the
+rest because the order might have been marketable at placement. That leaves \nSimOrders{} orders in \nSimEvents{}
+events. Keeping the possibly marketable orders changes the one-week favourite return from \simFavOneWopt\% to
+\simFavOneWoptMkt\%.
+
+\begin{table}[t]
+\centering
+\caption{Simulated resting orders: favourite and longshot side}\label{tab:sim}
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{ll r r ll rr}
+\toprule
+& & Orders & Fill (\%) & \multicolumn{2}{c}{Return on filled orders (\%)} & All & Unfilled \\
+\cmidrule(lr){5-6}
+Side & $h$ & (events) & opt./pes. & Optimistic & Pessimistic & orders & orders \\
+\midrule
+\inputtab{tables/tab_sim.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} At $t=A-h$, one contract rests to buy the
+favourite (longshot) side at or just inside the best bid of a quote at most two hours old, for a window shorter than
+the horizon. Orders that may have been marketable at placement are dropped. Optimistic fill: a later trade at our
+price; pessimistic: a trade through our price. Held to settlement after the maker fee in force. ``All orders'': return
+if every order had filled at its limit price. ``Unfilled'': return of the orders that did not fill (optimistic rule),
+had they filled. Brackets: 95\% event-bootstrap intervals. Both periods pooled.
+\end{minipage}
+\end{table}
+
+Three results emerge. First, pooled over periods, resting on the favourite side earns \simFavOneWopt\% per dollar
+filled at one week under the optimistic rule [\simFavOneWlo, \simFavOneWhi] and \simFavOneWpes\% under the
+pessimistic rule. At one day, one month and three months the intervals include zero. Resting on the longshot side
+loses heavily at one week and is noisy elsewhere. Second, adverse selection is large. If every favourite-side order
+had filled, the one-week return would have been \simFavOneWall\%, and the orders that did \emph{not} fill would have
+earned \simUnfMin{} to \simUnfMax\%: a resting bid on the favourite fills mostly when the favourite is weakening. The
+pessimistic return is slightly above the optimistic one at one week. Pooled over horizons, the fills that the
+pessimistic rule rejects (prices that touched our limit without trading through it, \simOnlyOptShare\% of optimistic
+fills) earn \simOnlyOpt\%, and those it keeps earn \simBothRules\%. The difference at one week is within noise.
+
+Third, the near-certain band is a short-volatility payoff. Resting bids at 95 cents and above, pooled over horizons,
+earn \simNinetyFiveOpt\% per fill [\simNinetyFiveLoOpt, \simNinetyFiveHiOpt] (optimistic) and \simNinetyFivePes\%
+(pessimistic) on \simNinetyFiveOrders{} orders. Only \simNinetyFiveLosses{} of the \simNinetyFiveFilled{} filled orders
+(in \simNinetyFiveFillEvents{} events) lost. An event bootstrap cannot measure tail risk from one loss, so we report
+the loss rate instead. The exact binomial 97.5\% upper bound on the loss rate is \simNinetyFiveCPHi\%, against a
+break-even loss rate of \simNinetyFiveBreakEven\%. The sample rules out break-even only narrowly, and only if fills
+are independent; losses in this band tend to arrive together, within events and across related events.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_sim.pdf}
+\caption{\textbf{Simulated favourite-side resting orders, by period.} Return per dollar of filled one-contract orders
+placed at $t=A-h$, under optimistic (circles) and pessimistic (squares) fill rules, and the return if every order had
+filled (diamonds). (a) Orders placed in 2024--25; (b) orders placed in 2026. Bars are 95\% event-bootstrap
+intervals.}\label{fig:sim}
+\end{figure}
+
+\paragraph{The edge is a 2026 result.} Figure~\ref{fig:sim} and Table~\ref{tab:simsplit} split the favourite-side
+results by the date the order was placed. In 2026 the one-week return is \simFavOneWtest\% \simFavOneWtestCI{} and the
+one-month return \simFavOneMtest\% \simFavOneMtestCI{}. In 2024--25 the same orders earn \simFavOneDtrain\% at one
+day, \simFavOneWtrain\% at one week, \simFavOneMtrain\% at one month and \simFavThreeMtrain\% at three months, and
+none of these intervals excludes zero. The analysis-plan rule (positive in both periods, 2026 or pooled interval
+excluding zero, pessimistic return non-negative) is met in \nRulePass{} of the \nRuleCells{} side $\times$ horizon
+cells (favourite side, one week and one month). We do not regard that as evidence of a stable edge. The rule asks
+only for positive point estimates in 2024--25, the capacity criterion cannot be evaluated with one-contract orders,
+and 2026 was not a fresh test sample (Appendix~\ref{app:deviations}).
+
+\begin{table}[t]
+\centering
+\caption{Favourite-side resting orders by period of placement}\label{tab:simsplit}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l rll rll}
+\toprule
+& \multicolumn{3}{c}{Placed in 2024--25} & \multicolumn{3}{c}{Placed in 2026} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+$h$ & Orders (ev.) & Optimistic (\%) & Pessimistic (\%) & Orders (ev.) & Optimistic (\%) & Pessimistic (\%) \\
+\midrule
+\inputtab{tables/tab_sim_split.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} As Table~\ref{tab:sim}, favourite side only,
+by the year the order was placed. Returns on filled orders; brackets are 95\% event-bootstrap intervals.
+\end{minipage}
+\end{table}
+
+\subsection{Other structure: new listings, internal consistency and liquidity rewards}\label{sec:lip}
+
+\paragraph{Newly listed markets.} Table~\ref{tab:newlist} follows a balanced panel of \nlMarkets{} markets (scheduled
+life of at least four days, quoted at all four ages) from one hour to three days after listing. In the first hour the
+median spread is \nlSpreadOne{} cents, with a much higher mean because many books are nearly empty. After three days
+it is \nlSpreadSeventyTwo{} cents. In the full panel, fresh prices look overconfident (slope \nlSlopeOne{}
+[\nlSlopeOneLo, \nlSlopeOneHi] at one hour) and overprice YES by \nlPremOne{} points. But the mid of a nearly empty
+book is a poor probability. Among the \nlTightMarkets{} markets whose spread is at most 10 cents at every age, the
+one-hour slope is \nlTightSlopeOne{} and the premium \nlTightPremOne{} points, neither distinguishable from the
+later ages. We read the new-listing results as describing wide, thin books rather than a distinct bias.
+
+\begin{table}[t]
+\centering
+\caption{Newly listed markets}\label{tab:newlist}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l rr rr ll}
+\toprule
+& & & \multicolumn{2}{c}{Spread (\textcent)} & & \\
+\cmidrule(lr){4-5}
+Age since listing & Markets & Events & Median & Mean & Slope $b$ & YES premium (pts) \\
+\midrule
+\inputtab{tables/tab_newlisting.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize \emph{Notes.} Balanced panel: sampled markets with a scheduled life of at least four days and a two-sided quote
+(age $\le$ 2 hours) at every listed age. Brackets: 95\% event-bootstrap intervals.
+\end{minipage}
+\end{table}
+
+\paragraph{Ladders and brackets (a null).} If prices were internally inconsistent, a mispricing might be arbitraged
+across related contracts. We test two no-arbitrage conditions on hourly quotes of \ladEvents{} whole ladder and bracket
+events (\ladMarkets{} markets). For threshold ladders, the probability of exceeding a higher strike cannot exceed that
+of a lower strike. The bid of a higher strike exceeded the ask of a lower strike in \monoCross\% of \monoHours{}
+event-hours, and by more than the two taker fees in \monoNet\% (by more than one cent in \monoNetOneC\%). For mutually
+exclusive brackets, the asks sum to a median of \brSumAsk{} and the bids to \brSumBid. Buying every bracket was
+profitable after fees in \brBuy\% of event-hours and selling every bracket in \brSell\%, by at most \brMaxNet{} cents.
+Bracket mids therefore carry an overround: in the \brNormEvOneD{} bracket events quoted in full one day before the
+end, the mids sum to a median of \brSumMidOneD. Normalising them to sum to one leaves the slope unchanged
+(\brSlopeRawOneD{} raw, \brSlopeNormOneD{} normalised), and brackets show no YES premium in Table~\ref{tab:level}.
+
+\paragraph{The Liquidity Incentive Program.} Kalshi pays makers directly. The programme list
+(\texttt{GET /incentive\_programs}) contains \lipPrograms{} liquidity programmes in \lipSeries{} series and
+\lipMarkets{} markets with start dates between \lipFirst{} and \lipLast; the list returned by the API begins in late
+May 2026, so it is not a full history. Their scheduled rewards (\texttt{period\_reward}, the total for the programme
+period) sum to \$\lipReward{} million (Table~\ref{tab:lip}, Figure~\ref{fig:lip}), peaking at \$\lipPeakReward{}
+million for programmes starting in October 2026. Scheduled rewards are not payments: payouts are scaled by the share
+of qualifying snapshots in which a maker's orders were eligible \citep{KalshiLIP2026}. The API flags
+\lipPaidShare\% of programmes as paid out. About \$\lipNewEvent{} million was scheduled for ``new event'' programmes
+(\lipNewEventPrograms{} programmes) that reward quoting in freshly listed markets, where books are widest. In
+\lipTargetThousand\% of programmes the target size is 1{,}000 contracts, and in \lipDiscountHalf\% the per-tick
+discount factor is 0.5. Economics, Entertainment and Financials receive the largest shares. The programme's listed end
+date is 1 January 2027. Whether the reward compensates for the adverse selection documented in Section~\ref{sec:sim}
+depends on the depth of competing orders at each snapshot. That requires order-book histories, which the API does not
+provide, so we leave the programme's economics to separate work.
+
+\begin{table}[t]
+\centering
+\begin{minipage}[t]{0.49\textwidth}
+\centering
+\captionof{table}{Liquidity programmes by category}\label{tab:lip}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l rrrr}
+\toprule
+Category & Progr. & Series & \$m & \% \\
+\midrule
+\inputtab{tables/tab_lip.tex}
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\parbox{\linewidth}{\scriptsize \emph{Notes.} Liquidity programmes with start dates from \lipFirst{}
+to \lipLast{}; \$m: scheduled rewards (\texttt{period\_reward} $\times 10^{-4}$) in millions of dollars. ``Other''
+pools Companies, World and Business.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
+\centering
+\vspace{0pt}
+\includegraphics[width=\linewidth]{figures/fig_lip.pdf}
+\captionof{figure}{Scheduled liquidity rewards (bars, left axis) and number of programmes (line, right axis) by
+start month. May 2026 covers only programmes starting from \lipFirst, where the API's list begins; December 2026
+includes only programmes listed by the download date (13 December 2026).}\label{fig:lip}
+\end{minipage}
+\end{table}

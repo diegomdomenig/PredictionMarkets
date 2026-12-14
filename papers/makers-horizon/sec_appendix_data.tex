@@ -1,0 +1,34 @@
+\section{Data collection and replication}\label{app:data}
+
+\paragraph{Endpoints.} All requests go to Kalshi's public Trade API v2 (base
+\url{https://external-api.kalshi.com/trade-api/v2}) without authentication:
+\begin{itemize}\sloppy
+\item \texttt{GET /series?include\_volume=true}: the series list, with category, frequency, fee type, fee
+multiplier and lifetime volume (one request, December 2026).
+\item \texttt{GET /markets} and \texttt{GET /historical/markets}, by \texttt{series\_ticker}: settled markets with
+\texttt{open\_time}, \texttt{close\_time}, \texttt{expected\_expiration\_time}, \texttt{settlement\_ts},
+\texttt{result} and volume. Markets older than the rolling cutoff (\texttt{GET /historical/cutoff}) are served by the
+historical endpoint.
+\item \texttt{GET /series/\{s\}/markets/\{m\}/candlesticks} and\\
+\texttt{GET /historical/markets/\{m\}/candlesticks} with \texttt{period\_interval=60}: hourly candles with the
+open/high/low/close of the best YES bid and ask, the trade price, volume and open interest. Each candle is stamped
+with the end of its period.
+\item \texttt{GET /markets/trades} and \texttt{GET /historical/trades} with \texttt{ticker}: trades with price,
+count, time and \texttt{taker\_side}, newest first, 1{,}000 per page.
+\item \texttt{GET /series/fee\_changes?show\_historical=true}: documented changes of a series' fee type and
+multiplier with their effective times (one request, December 2026; records begin in September 2025), stored as
+\texttt{data/raw/fee\_changes.json} by \texttt{code/fetch\_fee\_changes.py}.
+\item \texttt{GET /incentive\_programs?status=all}: incentive programmes with market, period, reward
+(\texttt{period\_reward}, the total for the programme period in units of $10^{-4}$ dollars), target size and discount factor.
+\end{itemize}
+Requests were rate-limited to at most 2--4 per second and retried with exponential back-off on HTTP 429. The 2024--25
+top-up (\texttt{code/topup.py}) used at most 2 requests per second and took about 33 minutes for its 1,892 markets. Raw data are not redistributed; every series, market and trade can be re-downloaded from the endpoints
+above.
+
+\paragraph{Sports archive.} Section~\ref{sec:sports} uses the complete trade tapes of every settled game-winner market
+in seven US leagues (NBA, NFL, NCAA men's basketball, NHL, MLB, NCAA football, WNBA), April 2025 to December 2026,
+collected with the same endpoints. Game start times come from ESPN's public scoreboard API. Only trades before the
+scheduled start are used, so no in-game information enters.
+
+\paragraph{Replication.} \texttt{code/make\_all.py} regenerates every table, figure and number in the text from the
+raw files. Intermediate files go to \texttt{data/cache}; the per-game sports aggregate is reused when present and rebuilt from the sports archive when deleted. Table~\ref{tab:map} in Appendix~\ref{app:extra} maps each exhibit to its script.

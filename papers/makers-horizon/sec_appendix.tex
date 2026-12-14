@@ -1,0 +1,39 @@
+\section{Variable definitions}\label{app:vars}
+
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Variable & Definition \\
+\midrule
+$E_i$ & \texttt{expected\_expiration\_time} of market $i$ (scheduled settlement; not rewritten on early close). \\
+$\beta_s$ & Settlement buffer of series $s$: median of $E_j - \text{close}_j$ over NO-resolved markets $j$ of the series in the universe. \\
+$A_i$ & Ex-ante scheduled end, $E_i - \beta_{s(i)}$. Horizon $h$ means decision time $t = A_i - h$. \\
+Early close & $A_i - \text{close}_i > 1$ hour (Table~\ref{tab:early}); ``$>1$ day'' uses 24 hours. \\
+Quote at $t$ & Best YES bid and ask at the end of the last hourly candle ending at or before $t$; two-sided; age $\le 2$h ($h<1$d) or $\le 24$h. \\
+Mid $m$ & $(\text{bid}+\text{ask})/2$; clipped to $[0.01, 0.99]$ in the logit. \\
+Slope $b$, intercept $a$ & Logistic recalibration $\Pr(Y=1)=\Lambda(a+b\,\mathrm{logit}\,m)$, maximum likelihood. \\
+YES premium $\pi$ & Mean of $m - Y$ in price points (cents per contract). \\
+Favourite side & YES if $m \ge 0.5$, otherwise NO. Longshot side: the other contract. \\
+Taker return & $(Y - p - 0.07\,\phi_s\,p(1-p))/p$ for a purchase at price $p$; $\phi_s$ = fee multiplier in force at the trade. \\
+Maker price $q$ & Price of the contract the maker bought: $1 - $ taker price. \\
+Maker return & $(W - q - f_m(q))/q$, $f_m = 0.0175\,\phi_s\,q(1-q)$ if the series charges makers at the trade date, else 0 (Section~\ref{sec:background}). \\
+Holding band & Price of the contract a position holds: $q$ for the maker, the taker's price $p = 1-q$ for the taker. \\
+Role gap & Maker minus taker return within a holding band (equation~\ref{eq:decomp}). \\
+Markout ($k$) & Mid of the maker's contract $k$ after the trade minus $q$, from a candle at most 2h (1h), 6h (1d) or 24h (1w) old; missing if $t+k$ is past $A_i$. \\
+Horizon of a trade & $A_i$ minus trade time (days). \\
+Optimistic fill & First trade after $t$ and within the window at the order's price or better for the taker on the order's side. \\
+Pessimistic fill & First such trade strictly through the order's price. \\
+Period & 2024--25 or 2026, by the date of the quote ($t$), trade or order placement; markets (Table~\ref{tab:sample}) by $A_i$. Sports games: by game start. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\input{sec_appendix_data.tex}
+
+\input{sec_appendix_deviations.tex}
+
+\section{Additional tables}\label{app:extra}
+
+\input{sec_appendix_extra.tex}

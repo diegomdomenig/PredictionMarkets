@@ -1,0 +1,1132 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage[final]{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs,threeparttable,tabularx}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf,margin=0pt]{caption}
+\usepackage{subcaption}
+\usepackage{siunitx}
+\usepackage[authoryear,round]{natbib}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black]{hyperref}
+\hypersetup{pdftitle={When the Answer Is Public: Forecasts, Running Totals and Settlement Rules in Prediction Markets That Settle on Public Data},pdfauthor={Diego Domenig}}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{textcomp}
+\usepackage{float}
+\usepackage{adjustbox}
+\usepackage{xurl}
+\setlist{itemsep=1pt,topsep=3pt}
+\setstretch{1.08}
+\setlength{\parskip}{0.25em}
+\bibliographystyle{plainnat}
+\captionsetup[table]{skip=4pt}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.08}
+\sisetup{group-separator={,},group-minimum-digits=4}
+\newcommand{\cent}{\textcent}
+\newcommand{\figref}[1]{Figure~\ref{#1}}
+\newcommand{\tabref}[1]{Table~\ref{#1}}
+\newcommand{\secref}[1]{Section~\ref{#1}}
+
+\title{When the Answer Is Public: Forecasts, Running Totals and Settlement Rules
+in Prediction Markets That Settle on Public Data\thanks{%
+Data collection, analysis and drafting were assisted by AI tools (Anthropic's Claude). The author is responsible
+for all content, including any errors. The code that reproduces every table and figure is in the repository linked
+below; raw exchange and third-party data are not redistributed.}}
+\input{../author.tex}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+\noindent Many event contracts settle on a number that is published, or builds up in public, while the contract
+trades: a station's daily temperature, a count of posts or executive orders, a gas-price index, a company metric. We
+ask how well Kalshi and Polymarket prices use public forecasts, the running value as it accumulates, and the
+settlement rules. Across ten contract families and about 1,000 events, mostly from 2026, no public-data model
+significantly beats the market on out-of-sample log loss, and taker and maker rules built on public models lose
+money. The tests follow analysis plans written before the backtests were run but after the test data existed. One
+planned test survives a false-discovery adjustment: a Truth Social post-count nowcast earns +20\% per dollar as a
+taker in the 2026 test period (25 events), but the training period is flat, the log-loss gain is insignificant and
+the return fades within the test period. Rotten Tomatoes favourites never lost in 90 strikes, which is not
+significant once strikes are clustered by film. In 15,844 Kalshi temperature settlements the paid bracket disagrees
+with the official climate report in 7 events. The material risks lie in definitions, revisions and the timing of
+settlement.
+
+\medskip\noindent\textbf{Keywords:} prediction markets; market efficiency; settlement risk; nowcasting; weather
+derivatives; event contracts\\
+\textbf{JEL codes:} G14, G13, D84, C53
+\end{abstract}
+\newpage
+\setcounter{page}{1}
+
+%=====================================================================================================================
+\section{Introduction}\label{sec:intro}
+
+A growing share of the contracts listed on regulated and crypto-native prediction markets do not settle on an
+election or a game but on a published statistic. Kalshi lists daily ladders on the highest and lowest temperature at
+named weather stations, weekly and daily ladders on the number of posts a politician makes, weekly counts of
+executive orders, the next day's national average gas price, the Rotten Tomatoes score of a film and the
+year-on-year change in a company's card spending as measured by a data vendor. Polymarket lists weekly post-count
+ladders and its own temperature markets. What these contracts have in common is that the settlement number is not a
+secret revealed at expiry. Part of it can be forecast from public models before the window opens, part of it
+accumulates in public while the contract trades, and the rest is fixed by the settlement rules: which source, which
+definition, which version of the number, and what happens when the source is late or wrong.
+
+This paper asks how efficiently prices track that information, and where the settlement rules themselves create
+risk or mispricing. The setting is attractive for an efficiency test for the same reason weather was attractive to
+\citet{roll1984orange}: the relevant information is unusually well defined, and we can build the public
+benchmark ourselves with the same data the traders had. It is also unusual in one respect. Because the settlement
+number is observable as it accumulates, the time at which information becomes public is known to the minute
+(a post, an hourly observation, a preliminary climate report), which makes the tests close to the event-study tests
+of \citet{busse2002market} and \citet{croxson2014information} rather than to tests of forecast rationality.
+
+We organise the evidence around three channels through which public information reaches the settlement value.
+\begin{enumerate}[label=(\alph*)]
+\item \emph{Forecastable}: what a public model can say before the observation window, for example the National
+Blend of Models (NBM) temperature forecast, a base rate of how often a word is said, or the previous AAA gas print
+plus wholesale futures.
+\item \emph{Observable}: the running value as it accumulates in public: the hourly METAR maximum so far, the post
+count so far, the executive orders signed so far, the month-to-date company metric, the preliminary climate report.
+\item \emph{Rule-determined}: the part of the settled value that depends on the contract's definition and
+operations rather than on the world: the climate-day window, the difference between the official climate report
+and the hourly record, preliminary versus final values, a change of data vendor, deadline freezes, restatements,
+deletions, and the publication lag of the official source.
+\end{enumerate}
+For each channel we build the strongest public benchmark we can, fix its parameters on a training period, and ask
+whether it improves on the market price out of sample, whether a simple taker rule earns money after fees, and
+whether resting quotes at the model's fair value survive adverse selection.
+
+\paragraph{Preview of results.} The headline is that these markets are efficient with respect to the public
+information we can reconstruct. \figref{fig:forest} summarises the out-of-sample log-loss comparison across ten
+families. In the forecastable channel the market is better than the public model in every case: by 0.10 nats per
+bracket against a bias-corrected NBM the day before a temperature event, by 0.28 nats per strike against a gas
+model that uses the previous AAA print and gasoline futures, and by 0.14 nats against word base rates in mention
+markets. In the observable channel the market is better than, or indistinguishable from, our nowcasts; scored on the
+full temperature ladder, it is better at every decision time. When a discrete public signal arrives, such as the
+National Weather Service's preliminary climate report, the price has mostly moved before it: the bracket the report
+implies trades at a median of 99.5\cent{} at issuance, and buying it two minutes later earns nothing reliable. Resting
+quotes around the model's fair value lose 1.4\cent{} per filled order under conservative fills.
+
+One test specified in our analysis plans is positive after a false-discovery adjustment. A negative-binomial nowcast
+of Truth Social post counts earns +20.5\% per dollar as a taker in the 2026 test period (95\% CI +7.7\% to +35.5\%;
+25 events). We call it tentative: the training period is flat (+0.4\%), the log-loss improvement has a confidence
+interval that includes 0, and the return falls from +39\% in the first half of the test period to +8\% (CI includes
+0) in the second. Rotten Tomatoes ladders are underconfident one to three days before expiry, and favourites priced
+at 90--97\cent{} never lost in 90 strikes. Treating strikes as independent, that rejects break-even pricing at the
+one-sided 5\% level ($p = 0.03$), but not once strikes are clustered by film ($p = 0.11$) or in the test period alone,
+and the price bucket was chosen from a grid. A company-metric rule that looked profitable ($+15\%$) used calibration
+data from later months; made point-in-time, it loses 25\%.
+
+The rule-determined channel holds the most interesting facts, and they are mostly about risk rather than alpha. In
+15,844 Kalshi temperature events the bracket that paid contains the official climate-report value in all but 7
+(0.04\%); the settled value itself differs in 14 of the 15,271 events that report one. The switch of the named source
+from the National Weather Service to The Weather Company (TWC) in August 2026 did not raise the mismatch rate. The
+filed rule ignores revisions made after expiration, and the exchange's cases fit it: where Kalshi settled before a
+revision the first value stood, and in the two delayed settlements we can trace the later NWS value was used. The
+definitional basis is large: the climate-report daily high exceeds the maximum of the routine hourly observations on
+51--69\% of days, and the hourly maximum is what Polymarket's temperature markets resolve on (it reproduces 96\% of
+their resolutions, the climate report 62\%). Each venue's own price is the better forecast of its own definition, and
+a taker trading one venue toward the other's translated price earns nothing. Finally, the climate day ends at 00:59
+local clock time in summer. Until 17 March 2026 Kalshi's low-temperature ladders closed at midnight on those days, and
+on 18 of the 70 affected station-days the settled low was set after trading had stopped; from 18 March 2026 every
+ladder trades to the end of the climate day.
+
+\paragraph{Contributions.} First, we propose and apply a simple three-channel framework that lets one compare
+efficiency across very different contracts with a common metric (log loss per strike, model minus market, with
+event-clustered confidence intervals) and common trading tests. Second, we provide what is, to our knowledge, the
+first systematic audit of settlement mechanics for exchange-listed temperature contracts, including the effect of a
+change in the named data vendor, preliminary-to-final revisions, deadline freezes, post-finalization items and a
+change in trading hours. Third, we report tests specified in written analysis plans, an underpowered holdout and several
+negative results, with small-cluster inference and the multiple-testing adjustment that a search over many families
+requires. The plans were written by the same research process on the day of the analysis, before the backtests were
+run but after the test-period data existed; they are internal documents, not time-stamped registrations
+(Appendix~\ref{app:prereg}). The evidence is relevant to the debate on
+whether prediction markets beat expert or model forecasts \citep{wolfers2004prediction,arrow2008promise}, and to
+the current regulatory debate about which event contracts are susceptible to manipulation
+\citep{cftc2026advisory,cftc2026order}.
+
+\paragraph{Related literature.} The classic evidence on prediction-market accuracy is surveyed by
+\citet{wolfers2004prediction}; \citet{berg2008results} document the accuracy of election futures and
+\citet{arrow2008promise} argue for their regulatory acceptance. \citet{manski2006interpreting} shows that prices
+need not equal mean beliefs, and \citet{page2013prediction} find that prices are well calibrated close to expiry
+but show a favourite--longshot pattern further out, the bias long documented in betting markets
+\citep{thaler1988anomalies,snowberg2010explaining}. Our closest antecedents are tests of market efficiency with
+respect to public weather information. \citet{roll1984orange} uses orange-juice futures and Florida weather,
+\citet{chincarini2011chills} tests degree-day futures against temperature forecasts, and
+\citet{schlenker2019market,schlenker2021market} show that weather-derivative prices embed climate-model warming
+trends. \citet{gurkaynak2007macroeconomic} show that market forecasts of macroeconomic releases beat the survey
+consensus, which parallels our forecastable channel; the real-time data literature
+\citep{croushore2001realtime,aruoba2008data} motivates our treatment of preliminary values and revisions, and
+\citet{gilbert2011information} shows that asset prices respond to the information that later revisions contain.
+
+A new literature studies Kalshi and Polymarket directly. \citet{burgi2025makers} document, across more than
+300,000 Kalshi contracts, that prices become more accurate towards close, that there is a favourite--longshot bias,
+and that makers earn more than takers. \citet{le2026decomposing} decomposes calibration by domain and finds
+persistent underconfidence in political markets; \citet{cardozo2026favorite} document the favourite--longshot
+pattern on Polymarket and its sensitivity to aggregation; \citet{qiu2026timevarying} find that in Polymarket
+temperature markets favourites become overpriced in the last hours; \citet{gebele2026certainty} show that locked
+collateral produces a settlement discount on near-certain contracts. On who profits, \citet{akey2026wins} find
+that Polymarket profits are concentrated among liquidity providers, and \citet{tsang2026anatomy} analyse
+Polymarket's 2024 election markets. For mention markets, \citet{foley2026nolbert} and \citet{kim2026forecasting}
+show that language models can add information to prices, while \citet{cabreraordonez2026salience} finds a YES
+premium that is not exploitable after fees; \citet{rabetti2026beating} find that Polymarket earnings contracts beat
+analysts. Older work on liquidity and efficiency in prediction markets \citep{tetlock2008liquidity} and on trading
+strategies \citep{rothschild2016trading} frames our maker tests, which rest on the adverse-selection logic of
+\citet{glosten1985bid}. Our findings are consistent with \citet{grossman1980impossibility}: prices that incorporate
+public information quickly, with residual returns that compensate for the cost of being first.
+
+Our contribution relative to this literature is the focus on contracts whose settlement number is public and
+accumulating, the explicit separation of forecast, observation and rule channels, and the settlement audit.
+
+The families were not drawn at random. They come from an earlier scan of ten Kalshi and Polymarket categories by the
+same research project (sports; elections; economic releases; asset-price levels; company metrics; mentions; weather;
+entertainment; science and technology; other small series), which rated these families as the most promising for a
+public-data trader and dropped the rest. That selection makes the many null results more informative and the few
+positive ones less so.
+
+The rest of the paper is organised as follows. \secref{sec:background} describes the contracts and their
+settlement rules, \secref{sec:data} the data, and \secref{sec:method} the framework and methods.
+\secref{sec:results} presents results by channel, \secref{sec:robust} robustness, and \secref{sec:discussion}
+discusses who wins and loses and why residual mispricing persists. \secref{sec:conclusion} concludes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_forest.pdf}
+\caption{\textbf{Public-data models versus market prices, out of sample.} Mean binary log loss per strike-time
+observation (a strike scored at one decision time) of the public-data model minus that of the market price (positive:
+the market is more accurate), with 95\% confidence intervals from resampling events. The size of $\Delta$ depends on
+ladder granularity and base rates and is not comparable across families; the scale-free skill score
+$1 - \bar\ell_{\text{model}}/\bar\ell_{\text{market}}$ is printed on the right (negative: market better). Test periods only: 2026 for weather, events closing after 1 June 2026 for post
+counts (after 7 November 2026 for daily Truth Social), and the full out-of-sample period for the other families
+(\tabref{tab:samples}). Market probability: Kalshi mid of a two-sided quote, normalised across the ladder where the
+ladder is complete; Polymarket ladder-normalised trade price. Probabilities are clipped to $[0.005, 0.995]$. The
+right-hand labels give events and strike-time observations. Company metrics use point-in-time calibration. Weather is
+scored on brackets with a two-sided quote; Section~\ref{sec:observe} reports the full-ladder score. ``EO'': executive
+orders. Source: Kalshi and Polymarket public APIs;
+model inputs listed in Appendix~\ref{app:data}.}
+\label{fig:forest}
+\end{figure}
+
+%=====================================================================================================================
+\section{Institutional background}\label{sec:background}
+
+\subsection{Contracts and fees}
+All contracts studied are binary. Most are organised as \emph{ladders}: an event (a station-day, a week of posts, a
+film) has several mutually exclusive brackets (``between 70 and 71\textdegree F'') or nested thresholds (``more than
+40 posts''), each a separate contract paying \$1 if true. On Kalshi a trader can buy YES at the ask or NO at one
+minus the bid. Kalshi charges takers $0.07\,C\,p(1-p)$ dollars, rounded up to the next cent, for $C$ contracts at price $p$
+dollars, per its fee schedule filed with the Commodity Futures Trading Commission \citep{kalshi2022fees}. The
+exchange's API lists the temperature and Truth Social series with the plain quadratic fee type (no maker fee), and its
+history of series fee changes lists none for them; we therefore assume no maker fee throughout. Polymarket charges
+takers $C \times \text{rate} \times p(1-p)$, and its 2026 post-count events carry a rate of 0.01
+\citep{polymarket2026fees}; we apply that rate to all Polymarket events, which is conservative for 2025 events that
+had fees disabled.
+
+\subsection{Temperature contracts}
+Kalshi's daily temperature ladders settle on the maximum (or minimum) temperature reported for a named station in
+the National Weather Service (NWS) Daily Climate Report (CLI). Two features of the CLI matter. First, the climate day
+is defined in local \emph{standard} time. During daylight-saving time it runs from 01:00 to 00:59 on the local
+clock. The filed contract terms set the last trading time ``one minute prior to the final time'' of the period
+\citep{kalshi2026temperature}, but the market close times show that this was not always the climate day: on
+daylight-time days, high ladders closed at 23:59 local time and low ladders at 00:00 up to the 17~March~2026 events,
+and from the 18~March~2026 events all ladders close at 00:59 or 01:00, the end of the climate day (Appendix
+\tabref{tab:closes}). One-minute candles confirm trading between midnight and 01:00 in October 2026. Second, the CLI value comes from the station's full
+observation record, including the continuous high and low sensors, not only from the routine hourly METAR reports.
+The NWS issues a preliminary CLI in the late afternoon (valid ``as of'' 4 or 5~p.m.\ local time) and the full
+report after midnight. Starting with the 14~August~2026 events, Kalshi named The Weather Company (TWC) as the
+settlement source, with the NWS as fallback \citep{gil2026kalshi,kalshi2026temperature}. The amended terms state
+that ``only the first official non-preliminary report published by the Source Agencies that includes the relevant
+data will be used'' and that ``revisions to the Underlying made after Expiration will not be accounted for in
+determining the Expiration Value'' \citep{kalshi2026temperature}. TWC publishes a
+per-station history that records each NWS report as received, the value it treats as final, the time it was
+finalized, and whether the value was frozen at a deadline. Polymarket's temperature markets for the same cities
+resolve on a different definition, the highest value in the routine hourly observation record for the local
+calendar day. Thus the two venues trade economically similar but definitionally different contracts.
+
+\subsection{Counts, indices and company metrics}
+\emph{Truth Social posts.} Kalshi's weekly (Sunday--Saturday, Eastern Time) and daily ladders settle on the count of
+Truth Social posts by Donald Trump recorded by Roll Call's Factbase. Truths, ReTruths and Quote Truths count;
+replies count if Factbase captures them; posts deleted before the window's settlement cut-off do not count.
+Polymarket's weekly ladders on Trump's and Elon Musk's post counts settle on the ``Post Counter'' of Polymarket's
+own tracker (xtracker), with the platform itself as a secondary source.
+
+\emph{Executive orders.} Kalshi's weekly ladder (more than 0, 1 or 2 orders) counts numbered executive orders whose
+Federal Register \emph{signing date} falls in the week. The market stays open until the Federal Register publishes,
+a median of several days after signing, although orders are usually posted on the White House website on or shortly
+after the signing day. The outcome is therefore largely public before the contract closes.
+
+\emph{Gas prices.} Kalshi's daily contracts settle on AAA's national average price of regular gasoline for the named
+date, with thresholds in half-cent steps; trading closes at midnight Eastern Time on the evening before.
+
+\emph{Company metrics.} Kalshi lists monthly ladders on year-on-year changes in a company's card spending, app
+usage, foot traffic or advertising as published by the data vendor Carbon Arc; the contract settles on the first
+completed-month print. We treat Carbon Arc's data as subject to its terms of service
+(\url{https://www.carbonarc.ai/terms-of-service}), whose text we could not retrieve in machine-readable form, and
+therefore report only aggregate statistics; no company-level series is reproduced or committed with the code.
+
+\emph{Rotten Tomatoes.} Ladders on a film's Tomatometer score settle on the score displayed at a fixed time after
+release.
+
+\emph{Mentions.} Mention contracts pay if a word is said during a named event (a speech, a press briefing, an
+earnings call). On 22 September 2026 the CFTC's Division of Market Oversight issued a staff advisory stating that
+staff ``may view Mention Markets as presumptively readily susceptible to manipulation and accordingly expect a
+heightened showing'' from exchanges that list them \citep{cftc2026advisory}; the accompanying release cites a
+``heightened risk of manipulation because their settlement turns on the discrete conduct of a person''
+\citep{cftc2026release}. In November 2026 the Commission instituted proceedings on Kalshi's self-certification of two
+long-dated contracts, the ``Will $\langle$word$\rangle$ be said by Donald Trump after Issuance and before
+$\langle$date$\rangle$?'' series (TRUMPSAY) and a contract on the nicknames Trump will say before 2027, and stayed
+their listing; Kalshi was to answer by 11 December 2026 \citep{cftc2026order}. The order does not cover the
+per-event mention series (such as KXTRUMPMENTION) used in our pilot, whose events all predate it.
+
+%=====================================================================================================================
+\section{Data}\label{sec:data}
+
+\tabref{tab:samples} lists the families, settlement sources and samples. All exchange data come from public,
+unauthenticated endpoints; Appendix~\ref{app:data} names them.
+
+\paragraph{Prices.} For Kalshi we use hourly candlesticks of the best bid and ask (closing values) and, for weather
+events from mid-October 2026, one-minute candles. A quote is usable only if it is two-sided, with $0 <
+\text{bid} < \text{ask} < 1$; for temperature the spread must be at most 20\cent{} (25\cent{} for company
+metrics). The quote at decision time $t$ is the most recent candle that closes at or before $t$. For
+Polymarket post counts the historical order book is not available, so the price at $t$ is the median of the last
+ten trades in the preceding hour, and we assume a half-spread of 0.5\cent{} (Musk) or 1.5\cent{} (Trump), based on
+live books.
+
+\paragraph{Settlement and public information.} For temperature we use the NWS CLI as archived by the Iowa
+Environmental Mesonet (IEM), routine and special METAR observations, NBM text bulletins (runtimes 00, 06, 12 and
+18~UTC, usable two hours after runtime), and TWC's per-station history for 1,025 station-days from 14 August 2026.
+For posts we use the Factbase post history (Truth Social) and the Polymarket post tracker's history (Trump, Musk),
+including import timestamps where they exist. Executive-order signing and publication dates come from the Federal
+Register API; AAA daily prints are taken from Kalshi's settled values of the gas contracts, gasoline (RBOB)
+futures from public end-of-day quotes, and company metrics from five archived snapshots of Carbon Arc's public
+dashboard (3 September to 5 November 2026; two of them, 12 and 14 October, are two days apart).
+
+\paragraph{The weather test sample.} The weather training sample is New York only, every second day of 2025, because
+other cities' 2025 prices were not archived. In the 2026 test sample New York is again sampled every second day (134
+events from January), while Austin, Chicago, Los Angeles and Miami enter only from 15 October 2026, when we began
+recording one-minute candles (58--59 events each), and Denver only for 10 days in December. Most of the six-city test
+evidence therefore comes from New York and from the last two months of 2026.
+
+\paragraph{Point-in-time discipline.} Every input is lagged to when it was public. Kalshi's \texttt{close\_time}
+field can move to the time the outcome became known, so it leaks the outcome; horizons are measured from the
+scheduled end (\texttt{expected\_expiration\_time} or the window end in the rules). In 6 of 249 Rotten Tomatoes
+events the two differ. Factbase has no ingestion timestamp, so a Truth Social post counts from ten minutes after
+creation (sixty minutes in a robustness run). Executive orders count from 10:00 ET on the day after signing. METAR
+reports count ten minutes after their valid time. The NWS preliminary CLI counts from its issuance time on the NWS product feed; TWC's
+history records receiving it a median of 7.2 minutes later.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Contract families and samples.} One row per family. ``Events'' are ladders (a station-day, a
+week, a film); ``strikes'' are individual contracts with at least one usable quote. The split column gives the
+number of events in the training and test periods: weather trains on 2025 (New York only; the other cities' 2025
+prices were not archived) and tests on 2026; counts and Rotten Tomatoes split at 1 June 2026 (daily Truth Social at
+7 November 2026); company-metric models use only months settled before each snapshot; the executive-order model has
+no fitted parameters beyond trailing rates. In the weather test sample New York has 134 events (January--December,
+every second day) and the other cities 10--59 each (from 15 October; Denver December only). Mentions: 337 of 339
+listed strikes have a usable quote. Polymarket counts settle on the Post Counter of Polymarket's own tracker.}
+\label{tab:samples}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/samples.tex}\end{adjustbox}
+\end{table}
+
+%=====================================================================================================================
+\section{Framework and methods}\label{sec:method}
+
+\subsection{Three channels}
+Let $Y$ be the settlement value of an event and $p_t(K)$ the price at time $t$ of the contract that pays if $Y$ falls
+in bracket $K$. Write the public information at $t$ as $\mathcal{F}_t \cup \mathcal{O}_t \cup \mathcal{R}$:
+$\mathcal{F}_t$ is the output of public forecast models, $\mathcal{O}_t$ the running observation (the count or the
+maximum so far), and $\mathcal{R}$ the settlement rules. The settled value decomposes as $Y = g(X, \mathcal{R})$,
+where $X$ is the physical or social quantity (the true temperature, the true post count) and $g$ the measurement and
+settlement process. Weak efficiency with respect to channel $c$ means that no function of that channel's
+information improves on $p_t$ as a forecast of $\mathbf{1}\{Y \in K\}$ by more than trading costs. Channels (a) and
+(b) concern $X$; channel (c) concerns $g$. The distinction matters because a mispricing in (c) is a mispricing of a
+definition rather than of the world, and is less likely to be arbitraged by traders who model the weather or the
+poster rather than the rulebook.
+
+\subsection{Benchmarks}
+\emph{Temperature, forecastable.} A bias-corrected NBM forecast with exponentially weighted bias and variance per
+station; the half-life and variance scaling are grid-searched on 2025. \emph{Temperature, observable.} The average of
+a gradient-boosted classifier and a censored-normal model of the final maximum given the running METAR maximum,
+the hour, the NBM forecast and recent trends, trained on 2025. \emph{Counts.} The remaining count is negative
+binomial whose mean is an estimated posting rate times an hour-of-day profile summed over the remaining hours;
+the rate shrinks the in-window rate toward a recent trailing rate, with more weight on the window as it elapses,
+and the dispersion is fitted by maximum likelihood on the training events. We describe the model at this level of
+detail because it is the one rule in the paper with a positive test-period return; the code is available to
+referees. \emph{Executive orders.} Known orders plus a Poisson remainder with the trailing eight-week rate
+and a weekday profile. \emph{Gas.} The next AAA print is the last print plus an AR(2) in daily changes and a lagged
+gasoline-futures term, fitted by OLS on June--October 2026, with Student-$t_5$ errors whose scale is set to the
+residual standard deviation (which inflates the variance by 5/3 and, if anything, handicaps the model). \emph{Company metrics.} The
+month-to-date value plus a drift, with the drift and dispersion estimated from other months' month-to-date errors in
+the same category; the bias and dispersion use only months whose first print was published before the snapshot,
+measured at earlier snapshots (the analysis plan used the other months, including later ones; we report that
+cross-fitted version only as a comparison). \emph{Mentions.} The Laplace-smoothed share of the speaker's most recent comparable transcripts (up to
+20) that contain the word (R1, primary in the plan), and a Poisson rate variant (R2, secondary). For the weather,
+count and mention families the model forms, splits, decision times and trading rules come from written analysis
+plans; the executive-order, gas, company-metric and Rotten Tomatoes rules and the preliminary-report trade are
+exploratory (Appendix~\ref{app:prereg}).
+
+\subsection{Scoring}
+The primary accuracy metric is binary log loss per strike, $\ell(p, y) = -y \log p - (1-y)\log(1-p)$, with $p$
+clipped to $[0.005, 0.995]$. For each family we report $\Delta = \bar\ell(\text{model}) - \bar\ell(\text{market})$
+averaged over strike-time observations. Because strikes within an event are strongly dependent, the confidence
+interval resamples events with replacement and recomputes the ratio of event sums (4,000 draws unless stated;
+calibration slopes use 300 draws and the maker and basis tables 1,000). Because $\Delta$ depends on the ladder and
+the base rate, we also report the skill score $1 - \bar\ell_{\text{model}}/\bar\ell_{\text{market}}$. For
+temperature, where only brackets with a two-sided quote are scored, we add a full-ladder multi-class score that uses
+every quoted bracket. We also report Brier scores, multi-class log loss for complete ladders, and
+calibration curves with a Platt slope, the coefficient $\beta$ in $\text{logit}\,\Pr(y=1) = \alpha +
+\beta\,\text{logit}\,p$ \citep{murphy1977reliability,gneiting2007strictly}. A slope above one means the market is
+underconfident; below one, overconfident. Market prices on a ladder are normalised to sum to one when the ladder
+is complete.
+
+\subsection{Trading tests}
+\emph{Taker.} At each decision time, buy YES at the ask if $p_{\text{model}} - \text{ask} - \text{fee}
+\geq e$, or NO at $1 - \text{bid}$ if $(1-p_{\text{model}}) - (1-\text{bid}) - \text{fee} \geq e$; hold to
+settlement, one contract per signal. The threshold $e$ is 3\cent{} for counts, executive orders and gas, and
+5\cent{} for weather, company metrics and mentions. The return per dollar is $\sum \text{P\&L} / \sum
+\text{cost}$, pooled over trades, with event-bootstrap intervals. The Kalshi fee is computed on a 100-contract order
+and divided by 100; for a genuine one-contract order the rounding makes the fee at least 1\cent{}, which we report as
+a sensitivity. \emph{Maker.} We simulate one-contract resting orders on the temperature ladders from one-minute
+candles under three quoting rules: (i) the plan's rule, a bid at $\min(\text{fair} - 2\text{\cent},
+\text{best bid} + 1\text{\cent})$ and an offer at $\max(\text{fair} + 2\text{\cent}, \text{best ask} -
+1\text{\cent})$, with fair the model probability; (ii) one tick inside the spread on the side the model favours; and
+(iii) a model-free quote one tick inside the spread on both sides. Orders live 15 minutes, 60 minutes or until the
+close. An order is filled optimistically if a later trade prints at our price and pessimistically only if a trade
+prints through it. We report the P\&L per filled order and the 60-minute markout. \emph{Event studies.} For discrete public signals (NBM run
+releases and the preliminary CLI) we regress the change in the mid on the change in the model probability in
+windows before and after release, with event-clustered intervals.
+
+\subsection{Inference and multiple testing}
+We search over many families, horizons and rules, so we take four precautions. First, all parameters are fitted on
+the training period, and the verdict uses the test period only. Second, the rules in the written plans are reported
+as such; everything else is labelled exploratory. Third, many intervals rest on few clusters, where a pairs-cluster
+percentile bootstrap under-covers \citep{cameron2008bootstrap}. \tabref{tab:primary} therefore reports, for each
+trading test, the number of events, the share of bootstrap draws at or below zero and a two-sided wild-cluster
+$p$-value: a studentized Rademacher sign-flip test of the event P\&L sums, enumerated exactly when there are at most 16
+events. Sign-flip tests assume symmetric event payoffs, which fails for rules that buy near-certain or long-shot
+contracts; for those three rules we use exact binomial tests of the hit rate against the break-even rate. Fourth,
+$q$-values \citep{benjamini1995controlling} adjust across all 19 tests in the table, planned and exploratory
+together. We report effect sizes with intervals and avoid significance stars; results that rest on 15 or fewer
+events are flagged. As a further check, the weather intervals are recomputed resampling calendar dates, because the
+cities share a common day.
+
+%=====================================================================================================================
+\section{Results}\label{sec:results}
+
+\subsection{Channel (a): forecastable information}\label{sec:forecast}
+
+\paragraph{Temperature.} \tabref{tab:wxmodel} compares the NBM-based model with the Kalshi ladder at ten decision
+times. In the 2025 training sample (New York only) the model and the market are indistinguishable the day before the
+event ($\Delta = +0.020$ nats per bracket, CI $-0.033$ to $+0.073$). In the 2026 test sample of 378 events across six
+cities the market is clearly better: pooled over the two day-before decision times, $\Delta = +0.097$ (CI $+0.080$
+to $+0.115$; skill score $-0.28$), and resampling calendar dates instead of events gives the same interval to two
+decimals. A taker rule that
+trades the model's disagreements loses 10.8\% per dollar at 16h the day before (CI $-17.6\%$ to $-4.0\%$). Adding the
+model to the mid in a logistic blend fitted on the training sample raises test log loss (0.354 for the mid alone at
+16h the day before; 0.370 for the blend). The public forecast is in the price, and the market adds information the
+forecast lacks: hourly model updates, other guidance and local knowledge.
+
+\figref{fig:wxcal} shows that the day-before ladder is well calibrated in 2026, with a Platt slope of 1.15 (CI 1.03
+to 1.33), a slight underconfidence: brackets priced under 3\cent{} realised 0.7\% against a mean price of 1.8\%.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Temperature: public-data model versus the Kalshi ladder, 2026 test period.} Decision times in
+station-local standard time on the day before (D$-$1) and the event day (D). Log loss is per bracket; $\Delta$ is
+model minus mid, so a positive value means the market is more accurate; the CI resamples events. The taker rule buys
+at the touch when the model's edge exceeds 5\cent{} plus the Kalshi taker fee and holds to settlement; returns are
+per dollar risked. Model: bias-corrected NBM before the event day, METAR nowcast on the event day, all parameters
+fitted on 2025.}
+\label{tab:wxmodel}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/wx_model_vs_market.tex}\end{adjustbox}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_wx_calibration.pdf}
+\caption{\textbf{Calibration of Kalshi temperature ladders, 2026 test period.} Realised frequency of YES by bucket of
+the ladder-normalised mid, with 95\% Wilson intervals, at three groups of decision times. The diagonal is perfect
+calibration. The Platt slope is the coefficient of a logistic regression of the outcome on the logit of the mid,
+with an event-bootstrap interval; values above one indicate underconfidence. Late on the event day (right), brackets
+priced at 93--97\cent{} settle YES 86\% of the time, but the 13 failures come from 5 New York events (5 from one
+day), and the late-day trading tests in \tabref{tab:wxmodel} are uninformative rather than contradictory.}
+\label{fig:wxcal}
+\end{figure}
+
+\paragraph{Gas prices.} At 18:00 ET on the evening before the print, the AAA ladder's mid has a log loss of 0.077 per
+strike, against 0.360 for a model that knows the previous print and gasoline futures ($\Delta = +0.28$, CI $+0.24$ to
+$+0.33$; 61 events). The taker rule loses 32\% per dollar. The model is not naive: its mean absolute error is
+0.92\cent{} per gallon against 1.67\cent{} for a no-change forecast. But the ladder-implied median is much closer
+still. \figref{fig:nowcast}A shows that its mean absolute error falls from 0.35\cent{} at 9:00 ET on the day before
+to 0.11\cent{} by 22:00. The market evidently prices information not in our public inputs, plausibly station-level
+pump prices that AAA aggregates. Gas thus illustrates the limits of the forecastable channel: what looks like a
+forecast problem to an outside modeller is an observation problem to the marginal trader.
+
+\paragraph{Mentions.} In the planned pilot (10 events, 337 strikes) the market's Brier score is 0.149 against
+0.203 for the base-rate model (difference $+0.054$, CI $+0.030$ to $+0.079$). The base rate is informative and
+monotone, but the market sorts strikes better. Words that the speaker never said in the reference transcripts were
+priced at 24\cent{} on average and said 18\% of the time, a YES premium in the direction reported by
+\citet{cabreraordonez2026salience}; the base rate puts them at 7\%, which overshoots in the other direction. A taker
+rule on the base rate returns $-1.0\%$ per dollar (CI $-21\%$ to $+18\%$). With 10 events this is a pilot, not a
+test.
+
+\subsection{Channel (b): observable information}\label{sec:observe}
+
+\paragraph{Temperature on the event day.} Once observations accumulate, the market's advantage over our METAR
+nowcast \emph{widens} through the afternoon ($\Delta$ between $+0.13$ and $+0.27$ from 07h to 16h; \tabref{tab:wxmodel}).
+The nowcast is a deliberately simple free benchmark, trained on New York in 2025, where it matched the market
+($\Delta = -0.03$ at 11h); in 2026 the pattern is the same in New York alone ($+0.26$ at 11h, CI $+0.18$ to $+0.34$)
+as in the other five cities. The honest statement is that the market beats our free nowcast, not every possible
+nowcast. Scored only on brackets with a two-sided quote, the two are indistinguishable after 17h ($\Delta = -0.05$,
+CI $-0.35$ to $+0.20$; 56 events). But that score conditions on the brackets that are still uncertain: at 11h only
+3.3 of the 6 brackets per ladder have a two-sided quote, and after 17h the bracket that settles has one in fewer than
+15\% of events. On the full ladder, scoring the probability each source gives the bracket that settled, the market
+is better at every decision time, including after 17h (multi-class $\Delta = +0.32$ at 17h, CI $+0.26$ to $+0.39$;
+$+0.12$ from 18h, CI $+0.08$ to $+0.17$; \tabref{tab:fullladder}).
+
+The late ladders look overconfident in favourites (\figref{fig:wxcal}, right; Platt slope 0.68, CI 0.42 to 1.13),
+as \citet{qiu2026timevarying} find on Polymarket, but the pattern is concentrated in a handful of New York days. The
+taker returns in the late windows are large but imprecise (+124\% at 17h, CI $-8\%$ to $+298\%$, 95 trades in 51
+events; $q = 0.16$ in \tabref{tab:primary}). A late-longshot rule found in an exploratory sample of four cities
+($+2.6$\cent{} per contract, CI $-5.1$ to $+11.5$) was tested on held-out cities as the plan specified: 20 brackets,
+no hits, $-6.7$\cent{} per contract (\tabref{tab:wxmicro}, panel d). The holdout is underpowered: had the true hit
+rate been the exploratory 9.5\%, zero hits in 20 would still occur with probability 0.14. We read it as no evidence
+either way. A definitional explanation, that late traders price the bracket holding the hourly-METAR maximum while
+the contract pays on the continuous sensor, does not fit the data. On the 5 late-day events (of 34 with two-sided
+quotes after 17h) where the two values fall in different brackets, the ladder priced the bracket that eventually held
+the CLI value at a mean 79\cent{} and the hourly-maximum bracket at 32\cent, much as it prices the winning bracket on
+days without a gap (82\cent). Stale late-evening quotes on a few days are the simpler explanation.
+
+\paragraph{Discrete public signals.} \tabref{tab:wxmicro} reports two event studies. When a new NBM run is
+released (2,131 release--bracket pairs, 270 events), the mid does not move with the model's revision either before
+(placebo slope $+0.007$) or after release (slopes of $-0.004$ to $+0.029$, all intervals including zero), which is
+consistent with the revision being anticipated or with the market not trading on it, and in either case gives a
+model-follower nothing to exploit. The preliminary CLI is a sharper signal: valid as of 4 or 5~p.m., it fixes the
+daily high in almost every case. \figref{fig:prelim}A follows 102 high-temperature events, matching each report's
+value to its own issuance time. The bracket the report implies settled YES in 101 of 102 events (one Austin day, when
+the market had already marked it down from 76\cent{} to 54\cent{} before the report). Its mean mid is 0.94 an hour
+before issuance, 0.975 at issuance and 0.98 two hours later; the median is 0.995 throughout, and 80\% of these
+brackets are already at 99\cent{} or more when the report appears. The information arrives before the report,
+through the hourly and five-minute observations it summarises. Only 21 events offered an ask below 1 two minutes
+after issuance. Buying there earns $+3.3$\cent{} per contract on average (CI $-5.5$ to $+12.8$), but the median trade
+earns $+1.9$\cent, one fill at 27\cent{} contributes $+72$\cent, and without it the mean is $-0.1$\cent{} (CI $-6.7$ to
+$+3.7$). Fifteen minutes after issuance the 15 events that still offer an ask below 1 earn more ($+6.5$\cent, CI
+$+1.9$ to $+14.3$; $+2.8$\cent{} without the largest fill), but the sample is small, the result leans on a few cheap
+fills, and the two-minute delay, the earliest realistic reaction and our main specification, is far from significant
+under an exact test (\tabref{tab:primary}). What remains is a residual discount of a few cents on a near-certain contract that must be held for about 15
+hours, the kind of settlement discount \citet{gebele2026certainty} attribute to locked collateral.
+
+\paragraph{Passive liquidity.} \tabref{tab:maker} reports the maker simulation across six cities, 302--303 events
+and the 2026 one-minute sample. Quoting around the model's fair value as the plan specifies loses $1.36$\cent{} per
+filled order under pessimistic fills when orders rest until the close (CI $-2.13$ to $-0.50$), with a 60-minute
+markout of $-0.7$\cent; with a 60-minute time to live the loss is similar ($-1.82$\cent, CI $-3.19$ to $-0.35$), and
+with 15 minutes the interval includes zero. Quoting one tick inside the spread on the side the model favours loses
+$1.69$\cent{} (CI $-3.16$ to $-0.05$). A model-free quote inside the spread on both sides, the benchmark against
+which the model rules should be judged, loses $1.08$\cent{} held to the close and $1.06$\cent{} with a 15-minute time
+to live. A stale order left across the observation day is picked off almost by construction, so the informative
+comparison is between rules: the public model does not improve on the model-free quote, and it does not turn
+quoting into a profitable activity at any time to live. This is the adverse selection of \citet{glosten1985bid}
+seen from the side of a public-information liquidity provider.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Temperature: event studies and mechanical rules.} (a) Slope of the change in the Kalshi mid on the
+change in the model probability around NBM run releases, by window, with event-clustered 95\% intervals; the
+pre-release window is a placebo. (b) Buying the bracket implied by the NWS preliminary CLI at the ask, at the stated
+delay after NWS issuance, held to settlement; $n$ = events with a quote. (c) Trading Kalshi at the touch
+toward the probability implied by the Polymarket price for the same city-day, translated from the hourly-METAR
+definition to the CLI definition with the empirical gap distribution. (d) Buying YES on brackets priced 2--10\cent{} on
+the first half-hour snapshot after 16h local standard time; the exploratory sample generated the rule, the holdout
+tested it. P\&L after taker fees. $^{\ast}$0 hits in 20 brackets: exact Clopper--Pearson interval for the hit rate, mapped into
+P\&L. In panel (b), the preliminary value is linked to its own report by report identifier, and the last row drops
+the single largest fill (bought at 27\cent{}); intervals in (b) and (d) resample events (one trade per event).}
+\label{tab:wxmicro}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/wx_lag.tex}\end{adjustbox}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Temperature: simulated resting quotes.} One-contract orders placed at six decision times on every
+bracket with a two-sided quote, six cities, 15 October to 12 December 2026 (one-minute candles). Fair-value rule
+(the analysis plan): bid at $\min(\text{fair}-2\text{\cent}, \text{bid}+1\text{\cent})$, offer at
+$\max(\text{fair}+2\text{\cent}, \text{ask}-1\text{\cent})$. Model-side rule: one tick inside the spread, only
+on the side the model favours. Model-free rule: one tick inside the spread on both sides. An order unfilled after the
+time to live is cancelled. Optimistic fill: a later trade prints at our price; pessimistic: a later trade prints
+through it. P\&L in cents per filled order, held to settlement; 95\% intervals resample events (1,000 draws); the
+markout is the mid move in the order's favour 60 minutes after a pessimistic fill. No maker fee applies to these
+series.}
+\label{tab:maker}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/wx_maker.tex}\end{adjustbox}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_wx_prelim_basis.pdf}
+\caption{\textbf{Temperature: the preliminary climate report and the cross-venue basis.} (A) Mean Kalshi mid of the
+bracket implied by the NWS preliminary CLI (as of 4 or 5~p.m.), in minutes from its NWS issuance, for 102 daily-high
+events; shaded band: 95\% interval across events. The dashed line is the share of these events whose final value
+fell in the implied bracket (101 of 102); the median mid is 0.995 at every offset. (B) Log loss per bracket of the Kalshi mid and of the probability implied by the
+Polymarket price for the same city-day, translated to the CLI definition, by time block before the event (113
+events in Austin, Los Angeles and Miami); Kalshi's own price is the better forecast of its own contract in every
+block, significantly so from midnight on.}
+\label{fig:prelim}
+\end{figure}
+
+\paragraph{Post counts.} Truth Social is the one family where a simple public nowcast looks better than the market.
+\tabref{tab:tslogloss} and \figref{fig:ts}A show the multi-class log loss of the realised bracket by horizon. In the
+test period the model's log loss is lower than the market's at every horizon for the weekly ladders, by 0.05 to 0.26
+nats per event, but every interval includes zero; in the training period the differences are mostly of the
+opposite sign and also insignificant. On the per-strike binary metric of \figref{fig:forest}, the difference is $-0.018$ (CI
+$-0.053$ to $+0.016$) for the weekly and $-0.018$ (CI $-0.051$ to $+0.021$) for the daily ladders. The planned
+taker rule (\tabref{tab:tstaker}) earns $+20.5\%$ per dollar in the weekly test period (CI $+7.7\%$ to $+35.5\%$; 528
+trades in 25 events, $+10.5$\cent{} per contract), and 17 of the 25 test events are profitable
+(\figref{fig:ts}B). It is also the one result in the paper that survives the multiple-testing adjustment with a
+positive sign (wild-cluster $p = 0.005$, $q = 0.02$; \tabref{tab:primary}), and it is not driven by one event:
+dropping any single event leaves 18.3\% to 23.3\%, dropping the three most profitable leaves $+13.8\%$, and charging
+the fee as a genuine one-contract order (at least 1\cent) leaves $+19.4\%$. Hourly candles record no depth, so we
+cannot say how many contracts were available at these prices. It must still be read with four caveats.
+First, the training period is flat ($+0.4\%$, CI $-15.5\%$ to $+17.8\%$). Second, the plan's verdict rule
+required both a log-loss improvement with an interval excluding zero and a positive taker return; the first condition
+fails. Third, the result is concentrated in time: $+38.5\%$ in the first half of the test period (June to early
+September; CI $+17.6\%$ to $+59.9\%$) and $+8.4\%$ in the second half (CI $-4.9\%$ to $+24.4\%$). The daily ladders,
+listed only from October 2026, return $+8.0\%$ (CI $-4.4\%$ to $+19.5\%$). The evidence is consistent with a
+modest, decaying edge in a young market, and also with luck in a short sample. Fourth, the
+plan was written on the day the tests were run, after the test-period data existed (Appendix~\ref{app:prereg}),
+so it protects against later specification search but not against knowledge of the sample. It is not evidence of a
+persistent inefficiency.
+
+The Polymarket post-count ladders, which are older and deeper, show no edge. For Trump posts the test-period taker
+return is $+4.3\%$ (CI $-8.1\%$ to $+16.9\%$) and the log-loss difference is $+0.001$ per strike; for Musk posts the
+market is better ($\Delta = +0.010$, CI $+0.004$ to $+0.016$) and the taker rule loses 5.6\%.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Truth Social post counts: multi-class log loss of the realised bracket.} Mean per event of the
+negative log probability assigned to the bracket that settled, for the ladder-normalised Kalshi mid and the
+negative-binomial nowcast, by hours $H$ before the end of the count window. $\Delta$ = model minus market (negative:
+model better); 95\% intervals resample events. Weekly: train = weeks ending before 1 June 2026; daily: train = days
+before 7 November 2026.}
+\label{tab:tslogloss}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/ts_logloss.tex}\end{adjustbox}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Truth Social post counts: taker returns.} Buy YES at the ask or NO at one minus the bid when the
+model's edge after the Kalshi taker fee is at least 3\cent{} (5\cent{} or 8\cent{} where stated), one contract per
+signal, held to settlement. Return per dollar risked, pooled across trades; 95\% intervals resample events. ``First
+signal per bracket'' keeps only the first qualifying signal in each bracket. The visibility-lag row assumes a post is
+seen 60 rather than 10 minutes after creation.}
+\label{tab:tstaker}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/ts_taker.tex}\end{adjustbox}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_ts.pdf}
+\caption{\textbf{Truth Social weekly post counts.} (A) Multi-class log loss of the nowcast minus that of the
+ladder-normalised Kalshi mid, by hours before the window closes, with 95\% event-bootstrap intervals; train and test
+periods. (B) Return per dollar risked of the planned taker rule in each event (bars, grey = train, blue = test)
+and the cumulative return within each period (line), in time order.}
+\label{fig:ts}
+\end{figure}
+
+\paragraph{Executive orders and company metrics.} During the week, the executive-order ladder beats a count-plus-rate
+nowcast ($\Delta = +0.22$, CI $+0.08$ to $+0.41$), and the taker rule loses 5.8\%. For company metrics we calibrate
+the month-to-date model point in time: its drift and dispersion use only errors measured at earlier snapshots in
+months whose first print was already settled. On that basis the market beats the model by a wide margin ($\Delta =
++1.07$ per strike, CI $+0.80$ to $+1.36$; Brier 0.30 against 0.07), and the taker rule on the model's disagreements
+loses 24.9\% per dollar (CI $-38.2\%$ to $-12.0\%$; 754 trades in 52 events), with a loss at each of the four
+snapshots. The earliest snapshot is dropped because no earlier calibration data exist. The version we first ran,
+and the one in the analysis plan, calibrates on all other months including later ones; it returns $+14.9\%$ (CI
+$+2.1\%$ to $+29.0\%$), but that calibration uses information not available at the snapshot, and by snapshot it
+returns $+23\%$, $+21\%$, $+10\%$ and $-60\%$ at the four snapshots with trades. With four or five archived
+snapshots, each a common shock across categories, the evidence on company metrics is that a point-in-time model loses money
+against the ladder; the ladder-implied median is closer to the settled print than the displayed month-to-date value
+in most category-snapshots.
+
+\paragraph{Rotten Tomatoes.} We have no point-in-time review data, so we test calibration only. \figref{fig:rt}
+shows that the ladders are close to calibrated a week before settlement (Platt slope 1.02 in the test period) and
+underconfident one to three days out (1.64 at three days, CI 1.35 to 2.34; training period 1.37, CI 1.12 to 1.89).
+In the tails (\tabref{tab:rttails}), the 90 strikes priced 90--97\cent{} one to three days out all settled YES, in
+both periods, which is worth $+3.7$\cent{} per contract after fees. This cell was chosen after looking at a grid of
+22 tail-and-horizon cells (\texttt{rt\_grid.csv}), so it is exploratory and enters the multiple-testing family. Treating
+strikes as independent, the exact one-sided 95\% upper bound on the miss rate is 3.3\%, just below the 3.7\% break-even,
+and the exact probability of no misses at break-even is 0.033. But the 90 strikes come from 59 films, and strikes on the
+same film settle together: at the film level the probability is 0.11, and in the test period alone (49 strikes, 32
+films) it is 0.14 per strike and 0.28 per film. We therefore do not claim an edge. The pattern is consistent with the
+underconfidence that \citet{le2026decomposing} find in other domains, and with the settlement discount on
+near-certain contracts of \citet{gebele2026certainty}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_rt.pdf}
+\caption{\textbf{Calibration of Rotten Tomatoes ladders.} Realised frequency by bucket of the Kalshi mid, seven,
+three and one day before the scheduled settlement, all periods pooled, with 95\% Wilson intervals. The Platt slopes
+(logit outcome on logit mid; event-bootstrap intervals) are shown separately for the training (films settling before
+1 June 2026) and test periods; slopes above one indicate underconfidence.}
+\label{fig:rt}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Rotten Tomatoes: tail strikes one to three days before settlement.} First qualifying snapshot per
+strike. Favourites: buy YES on strikes with mid 0.90--0.97; longshots: buy NO on strikes with mid 0.03--0.10
+(``win'' = NO settles). $^{a}$Exact one-sided 95\% Clopper--Pearson upper bound on the per-strike miss rate,
+treating strikes as independent; ``break-even'' is the miss rate at which the average ask plus fee earns zero. P\&L in cents per contract after the
+taker fee.}
+\label{tab:rttails}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/rt_tails.tex}\end{adjustbox}
+\end{table}
+
+\subsection{Channel (c): settlement rules}\label{sec:rules}
+
+\paragraph{Does the settled value equal the official number?} \tabref{tab:settle} compares Kalshi's settled value
+for every daily temperature event from January 2025 to 12 December 2026 with the IEM archive of the final CLI. Of
+15,860 events, 575 were settled but carry no expiration value in the API (most of them from October 2025 to January
+2026) and 16 have no CLI match. Of the remaining 15,271, the value differs from the CLI in 14 (0.09\%): 12 of 9,560
+under the NWS regime and 2 of 5,711 under the TWC regime. Appendix \tabref{tab:mismatch} lists them: eight differ
+by 1\textdegree F, one by 2\textdegree F, three by 3\textdegree F, one by 5\textdegree F and one by 7\textdegree F.
+What matters for a trader is the payoff, so we also check, for every settled event with a CLI match, whether the CLI
+value lies in the bracket that paid YES. This includes the 573 blank-value events with a match, which are all
+consistent. Of 15,844 events, the paid bracket disagrees with the archived CLI in 7 (0.044\%; 5 of 10,127 under NWS
+and 2 of 5,717 under TWC). The other seven value differences, all of 1\textdegree F, fall within the paid bracket.
+Some of the seven may reflect a later CLI correction in the IEM copy, which the filed rule tells the exchange to
+ignore, so they need not be exchange errors; from outside, a trader cannot tell which.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Kalshi settled values versus the official climate report.} Daily temperature events, 1 January 2025
+to 12 December 2026, whose settled value and the IEM archive of the final NWS CLI are both available. The regime
+changes with the 14 August 2026 events, when The Weather Company became the named source. A value difference need not
+change the payoff; payoff-level disagreements (7 of 15,844 settled events) are marked in Appendix
+\tabref{tab:mismatch}.}
+\label{tab:settle}
+\small
+\begin{adjustbox}{max width=\textwidth}\input{tables/wx_settle_vs_cli.tex}\end{adjustbox}
+\end{table}
+
+\paragraph{When is the number known?} \figref{fig:settle}A traces the settlement timeline for 1,025 TWC-era
+station-days. The preliminary CLI arrives at a median of 17.6 hours after midnight ET on the event day (10th--90th
+percentile: 16.5--20.7), the full CLI at 26.9 hours, TWC finalizes at 32.0 hours and Kalshi settles at 32.2 hours.
+Across all events, the median settlement time moved from 7.5 hours after the following midnight under the NWS
+regime to 8.2 hours under TWC. Between the preliminary report and settlement, prices are close to 0 or 1, but
+capital is locked for about 15 hours.
+
+\paragraph{Preliminary versus final.} The preliminary report is not the final value (\figref{fig:settle}C). Among
+993 TWC-era station-days with both, the final high equals the preliminary high in 93.2\% of cases and is higher in
+6.6\%, mostly by 1\textdegree F. The ``as of 4~p.m.'' reports are revised upward 8.9\% of the time, the ``as of
+5~p.m.'' reports 2.0\%. The low is revised downward in 18.3\% of cases, often by several degrees, because the
+preliminary low is valid only up to the afternoon and the night is still to come. A trader who treats the
+preliminary low as settled is making a rule error, not a forecasting error.
+
+\paragraph{Freezes, deadlines and corrections.} TWC marks a value as final either when the NWS issues its report or
+at a deadline. Six station-days were frozen at the deadline. Four had no value; two (Oklahoma City, 16 September,
+and San Diego, 10 October 2026) were frozen at preliminary values. In San Diego, TWC's frozen low was
+70\textdegree F, but Kalshi settled eight days later on 67\textdegree F, the value in the NWS report. Three more
+station-days on 22 September 2026 (Austin, Denver and San Antonio) carried a morning value that would have been wrong
+(Austin: 80 against a final 100\textdegree F) until the real report arrived. After finalization, the TWC feed carried
+a different value for the same station-day on 9 station-days. The IEM archive agrees with the TWC finalized value on 7
+of them, so these later items are mostly not NWS corrections that the archive also picked up. Kalshi's filed rule is
+explicit: only the first official non-preliminary report counts, and revisions after expiration are ignored
+\citep{kalshi2026temperature}. Miami on 29 August 2026 follows it: Kalshi settled at 90\textdegree F at noon on
+30 August, and the item reading 85\textdegree F appeared on 1 September. Two delayed settlements do not fit the
+literal rule as neatly. Los Angeles on 22 October 2026 settled five days later on the bracket of the later
+71\textdegree F item rather than the finalized 72\textdegree F, and San Diego on 10 October, above, settled on the NWS
+value rather than the frozen one. Houston on 4 December 2026 settled eight days after the event, 2\textdegree F from
+the archived CLI. The operational rule is therefore ``the first official report, as the exchange determines it'',
+with discretion exercised in a few delayed cases; that is a property of $g$, not of the weather.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_wx_settlement.pdf}
+\caption{\textbf{Temperature settlement mechanics.} (A) Timeline of public information and settlement for 1,025
+TWC-era station-days: median (dot) and 10th--90th percentile (bar) of the time each item appears, in hours after
+midnight ET at the start of the event day. (B) Gap between the climate-report value and the routine hourly METAR
+record, pooled over seven stations, 2025--2026: the CLI high minus the hourly maximum (solid) and the hourly minimum
+minus the CLI low (hatched), in \textdegree F, bottom and top bins pooled. (C) Final minus preliminary CLI value on TWC-era station-days (log scale), daily high (solid) and low
+(hatched); the end bins pool larger revisions.}
+\label{fig:settle}
+\end{figure}
+
+\paragraph{Definitions: the climate day and the hourly record.} \tabref{tab:gap} quantifies two definitional
+wedges. The CLI high exceeds the maximum of the routine hourly METAR reports by at least 1\textdegree F on 51\% (Chicago
+Midway) to 69\% (Denver) of days, by 0.6 to 0.9\textdegree F on average, because the continuous sensor catches peaks
+between the hourly reports. The low has the mirror-image gap. Since Polymarket resolves on the hourly record, the same
+city-day trades on two definitions whose values differ by a degree or more on most days. The market prices this. In
+\figref{fig:prelim}B, translating the Polymarket price into a CLI probability with the empirical gap distribution
+gives a worse forecast of the Kalshi outcome than the Kalshi price itself in every time block, and the reverse
+translation is worse for the Polymarket outcome. The translation uses the unconditional gap distribution, a crude
+mapping, so this comparison partly measures the mapping. A taker trading Kalshi toward the translated Polymarket price
+earns $+0.10$\cent{} per contract (CI $-2.57$ to $+2.69$; 520 trades). The same comparison on the Polymarket side confirms its definition: the
+hourly METAR maximum reproduces the resolved Polymarket bracket on 96\% of 208 city-days (100\% in Austin, Los
+Angeles and Miami; 83\% in Denver), the CLI value on only 62\%.
+
+Second, the climate day runs on local standard time, so on daylight-time days it ends at 00:59 local clock time.
+Market close times show that Kalshi aligned trading with this only in March 2026 (Appendix \tabref{tab:closes}).
+From 10 March 2025 to the 17 March 2026 events, daily-high ladders closed at 23:59 local time, and for the first
+ten daylight-time low ladders (8--17 March 2026) trading closed at midnight. From the 18 March 2026 events on, all
+ladders trade until 00:59 or 01:00, the end of the climate day. One-minute candles confirm trading in that hour (222
+trade-minutes between 00:00 and 00:59 in 17 New York events in late October 2026). The extreme is rarely set in the
+final hour for highs (0.09\% of daylight-time days) but often for lows (9.5\%; 2.9\% in Miami, 12.6\% in Chicago and
+Philadelphia; \tabref{tab:gap}). Of the 70 low ladders that closed at midnight, 18 had their low set after the
+close, by a temperature drop no trader could observe while trading; among the 1,722 high ladders that closed at
+23:59, one did. The fix removed this wedge, but it is a reminder that the trading window is part of $g$.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Definitional wedges in temperature settlement.} Station-days with at least 20 routine hourly
+METAR reports, 2025--2026. ``High: CLI $-$ METAR'' is the CLI daily maximum minus the maximum of the routine hourly
+reports on the local calendar day; ``Low: METAR $-$ CLI'' the mirror image. The last two columns give the share of
+daylight-time days on which the climate-day low (high) was set between 00:00 and 00:59 local clock time of the next
+day, the hour in which trading had stopped before the March 2026 change in close times.}
+\label{tab:gap}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/wx_gap.tex}\end{adjustbox}
+\end{table}
+
+\paragraph{Publication lags and restatements in other families.} In the executive-order ladders, the outcome is
+public before the market closes because the Federal Register publishes days after signing. After the week ends the
+mean absolute gap between the mid and the eventual outcome is 2.2\cent{} on the first day and 1.0--1.7\cent{} in the
+second week (\figref{fig:nowcast}B). Our count model, which uses signing dates from the Federal Register, is wrong on
+2.7\% of strikes because the exchange's count and the register's do not always agree; the market avoids those
+errors and has a lower Brier score (0.001 against 0.063). A rule that buys the known outcome when the market leaves
+at least 3\cent{} on the table earns $+4.4\%$ (CI $+0.4\%$ to $+6.2\%$) but on only 29 trades in 10 events; it is
+compensation for locking capital, not a scalable inefficiency \citep{gebele2026certainty}. We list it under the rule
+channel because the outcome is fixed before the close, but it is equally a publication-lag effect; and the 2.7\% of
+strikes on which the exchange's count differs from the Register's signing dates show that the operational source is
+the exchange's own reading of the Register, which we cannot reconstruct exactly. For company metrics the
+contract settles on the first completed-month print, and Carbon Arc later revises its history. Across 235 settled
+event-months the current value exceeds the settled print in 77\% of cases and is below it in 3\%; the mean
+restatement is $+3.7$ index points and the median $+1.2$ (\figref{fig:nowcast}C). A trader who calibrates a model on
+today's history rather than on archived first prints learns a biased target. For Truth Social, deleted posts drop out
+of the count; the nowcast scales the visible count by the share of posts kept in the training period.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_nowcast.pdf}
+\caption{\textbf{Convergence and restatement in three other families.} (A) Mean absolute error, in cents per gallon,
+of the median of the next AAA national average implied by the Kalshi ladder, by hour of the day before the print
+(61 events); dashed: no-change forecast. (B) Mean absolute difference between the Kalshi mid and the outcome for
+executive-order strikes after the count week has ended, by days since the week's start. (C) Distribution across 235
+settled event-months of the company-metric value in Carbon Arc's current history minus the first print the
+contract settled on, in index points, clipped to $[-10, 30]$; aggregate only.}
+\label{fig:nowcast}
+\end{figure}
+
+\subsection{All channels together}\label{sec:synthesis}
+
+\tabref{tab:nc} puts the count, index and company-metric families on the same footing, and \tabref{tab:primary}
+collects the trading tests: the 13 specified in the written analysis plans (every planned weather decision time, the
+maker rule, the cross-venue basis, the late-longshot holdout and the count and mention rules) and six exploratory
+ones. The $q$-values adjust across all 19. Six tests have $q < 0.1$, and five of them are losses: the day-before and
+early event-day weather taker rules, the plan's quoting rule, the point-in-time company-metric model and the gas
+model. The only positive survivor is the Truth Social weekly rule ($q = 0.02$). The post-week executive-order trade
+has a bootstrap interval that excludes zero, but on 10 events its wild-cluster $p$ is 0.08 and its $q$ 0.16; the
+preliminary-report trade, the Rotten Tomatoes favourites and the late-longshot holdout are all far from significance
+under exact tests. Taken together, the forecastable channel offers nothing, the observable channel offers at most a
+thin and fading edge in the youngest market we study, and the rule channel offers small, capital-intensive returns
+and large, rare risks.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Counts, indices, company metrics and mentions on one footing.} Test period (out of sample) for each
+family. Brier score and binary log loss per strike; $\Delta$ = model minus market (positive: market better), with
+95\% intervals resampling events. The taker rule is each family's rule as specified in the plans or, for exploratory families, as first run (3\cent{} edge for executive
+orders, gas and Polymarket counts; 5\cent{} for company metrics and mentions), return per dollar. Truth Social taker
+results are in \tabref{tab:tstaker}.}
+\label{tab:nc}
+\begin{adjustbox}{max width=\textwidth}\input{tables/nc_summary.tex}\end{adjustbox}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Trading tests across families, test period.} Panel (a): every rule and decision time specified in
+the written analysis plans; panel (b): exploratory rules. Estimates and 95\% intervals as in the preceding tables
+(event bootstrap); ``Boot.\ $\leq 0$'' is the share of bootstrap draws at or below zero. $p$: two-sided wild-cluster
+$p$-value (studentized Rademacher sign-flip test on event P\&L sums, enumerated exactly with 16 or fewer events).
+$^{e}$Exact two-sided binomial test of the hit (or miss) rate against the break-even rate, used for rules that buy
+near-certain or long-shot contracts, whose payoffs are too skewed for a sign-flip test; for the holdout and Rotten
+Tomatoes rows the interval is the exact Clopper--Pearson interval mapped into P\&L, and the Rotten Tomatoes test
+counts films, not strikes. $q$: Benjamini--Hochberg adjusted across all 19 tests. $^{\dagger}$15 or fewer events.
+The units differ (per dollar, per contract, per order), and so do the nulls; the $q$-values treat each as a test of
+zero edge.}
+\label{tab:primary}
+\begin{adjustbox}{max width=\textwidth}\input{tables/primary_tests.tex}\end{adjustbox}
+\end{table}
+
+%=====================================================================================================================
+\section{Robustness}\label{sec:robust}
+
+\paragraph{Point in time.} Adding a 60-minute visibility lag to every Truth Social post leaves the weekly
+test-period return unchanged ($+21.4\%$, CI $+8.7\%$ to $+36.9\%$), so the result does not depend on seeing posts
+faster than the market. Measuring horizons from the scheduled end rather than \texttt{close\_time} changes the Rotten
+Tomatoes horizon for 6 of the 249 listed events; the reported results use the scheduled end. Polymarket events in which more than
+5\% of the trailing week's posts were imported over six hours late (18 Musk weeks, mostly a tracker backfill in
+November 2025) are excluded; this filter was added to the plan after the first runs, so it is a deviation. For
+company metrics, calibrating on earlier snapshots only (the main specification) turns the cross-fitted $+14.9\%$
+into $-24.9\%$; the cross-fitted number uses information not available at the time.
+
+\paragraph{Rule variants.} For Truth Social, keeping only the first signal per bracket gives $+14.5\%$ (CI $+5.1\%$ to
+$+25.3\%$); raising the threshold to 5\cent{} or 8\cent{} gives $+26\%$ and $+32\%$; the NO side alone earns
+$+12.4\%$ and the YES side $+70.3\%$ on fewer, cheaper contracts (\tabref{tab:tstaker}). In the training period all
+of these variants are within a few points of zero. For the weather model, the taker return is negative at every
+decision time before 15h on the event day (\tabref{tab:wxmodel}). For the cross-venue basis, raising the threshold to
+8\cent{} or 12\cent{} leaves the result at zero. For the quoting rules, shortening the time to live from the close
+to 60 or 15 minutes leaves every variant at a loss or at zero (\tabref{tab:maker}). For mentions, the secondary rate
+model (R2) returns $+7.2\%$ (CI $-2.2\%$ to $+15.9\%$) and the primary base rate (R1) at a 10\cent{} threshold
+$-3.5\%$; with 10 events neither is informative.
+
+\paragraph{Training versus test.} The weather comparison trains on New York only, because other cities' 2025 prices
+were not archived. On New York alone the market's advantage in 2026 has the same sign at every decision time up to
+16h, and after 17h the two-sided-quote difference is insignificant in New York and in the other cities, as in the
+pooled sample. Because the six cities share calendar days, we recompute the weather intervals resampling dates; they
+are essentially unchanged (pooled day-before $\Delta$: CI $+0.081$ to $+0.112$ by date against $+0.080$ to $+0.115$
+by event). The full-ladder score (\tabref{tab:fullladder}) confirms the market's advantage at every decision time in
+the test period, and shows that the training-period day-before tie also holds on the full ladder. The
+adaptive NBM correction was often no better than the raw NBM in 2026, so the forecastable-channel result is
+conservative in one sense (a better model might do better) and robust in another (the market beats both).
+
+\paragraph{Sample size.} Several results rest on small samples: the weather holdout (20 brackets; zero hits would occur with
+probability 0.14 even at the exploratory hit rate), the late-day weather windows (49--56 events, concentrated in New York),
+the preliminary-CLI trades (21 events), the executive-order post-week trades (10 events), company metrics (four or
+five snapshots, each a common shock across categories) and mentions (10 events). The weather test sample is itself
+unbalanced: New York contributes 134 events from January to December 2026, Austin, Chicago, Los Angeles and Miami
+58--59 each from mid-October, and Denver 10 from December (\tabref{tab:samples}). For these cases we use exact or
+wild-cluster tests, flag them where they are reported, and rest none of the paper's conclusions on one of them
+alone.
+
+%=====================================================================================================================
+\section{Discussion}\label{sec:discussion}
+
+\paragraph{Who loses.} The clearest losers in our data are traders who act on public models. A taker who trades the
+NBM's disagreements with the temperature ladder, or a gas model's disagreements with the AAA ladder, loses 10--30\%
+per dollar after fees. A liquidity provider who quotes inside the spread is adversely selected and loses about a
+cent per filled order, and conditioning the quote on a public model's fair value does not help. In the mention pilot, traders paying a YES premium for words the speaker rarely uses
+lose to the base rate in the cheapest bucket. These losses are the counterpart of the maker profits and taker losses
+documented by \citet{burgi2025makers} and \citet{akey2026wins}: the money goes to faster or better-informed
+liquidity providers, not to the public model.
+
+\paragraph{Who earns.} Returns in these markets appear to go to those who are first to observations (the
+five-minute temperature record and, plausibly, the pump-level price data behind the AAA average) and to those who
+read the rules. The
+preliminary-climate-report trades, the post-week executive-order trades and the Rotten Tomatoes favourites all earn
+a few cents per contract on average, though none is statistically distinguishable from zero once clustering and
+skewness are accounted for. That is about what one would expect as a return to attention and to locking capital for
+hours or days, consistent with \citet{grossman1980impossibility} and \citet{gebele2026certainty}. The Truth Social result, if real, is a return to
+modelling a young market carefully; its decay within the test period is what one would expect as others
+notice.
+
+\paragraph{Why mispricing persists, and the limits to arbitrage.} Three features limit arbitrage. First, scale:
+the residual opportunities offer a few cents per contract, and few trades qualify (21 preliminary-report trades in
+102 events, 29 post-week executive-order trades). Second, capital
+lock-up: the temperature contract is settled about 32 hours after the event day begins and the executive-order
+contract several days after the outcome is known, so a near-certain 97\cent{} contract earns a small annualised return
+at best. Third, rule risk: the settlement number is determined by a chain of reports, deadlines and discretionary
+choices that a forecaster does not model. A 1\textdegree F correction or a deadline freeze turns a winning bracket
+into a losing one, and our audit shows that such events, though rare (the paid bracket disagrees with the archived
+report in about one event in two thousand), are not negligible relative to edges of a few cents. These are the classic limits to arbitrage applied to the settlement
+process.
+
+\paragraph{Implications for exchanges and regulators.} Because these markets track public information well, their
+main policy questions are about the rules. Three follow from our evidence. First, the settlement source and its
+fallback hierarchy are economically material and should be documented at the level of ``which version of which
+report, finalized when''. Kalshi's filed terms already say that only the first official non-preliminary report
+counts and that later revisions are ignored \citep{kalshi2026temperature}; the Miami case follows that rule, but the
+two delayed settlements in Los Angeles and San Diego, which used a later or different NWS value, show that what the
+``first official report'' is can still be a judgement. Second, definitional wedges between venues (climate day versus
+calendar day, continuous versus hourly sensors) mean that the same headline contract on two venues is not the same
+claim; disclosures should say so. The trading window is part of the same definition: until March 2026, some
+temperature ladders stopped trading an hour before the climate day ended. Third, mention contracts are the family in
+which a single person controls the outcome. CFTC staff have said they may view such contracts as presumptively
+readily susceptible to manipulation \citep{cftc2026advisory,cftc2026release}, and the Commission has stayed the
+listing of two long-dated presidential-speech contracts \citep{cftc2026order}. Our pilot shows that the market
+already prices public base rates better than a model does, so the open question for these contracts is manipulation
+and insider information, not the quality of public forecasts.
+
+\paragraph{Limitations.} We study a single year of test data, from a period in which these contract families were
+growing quickly; efficiency in a young market can change fast, as the Truth Social result illustrates. Our public
+benchmarks are deliberately simple and transparent; a better model might find edges where ours do not, though the
+weather and gas results suggest that the bar is high. We observe hourly candles rather than full order books for
+most of the sample, so execution costs are approximated, and our maker simulation cannot model queue position. The
+analysis plans were written by the same research process that ran the tests, on the day the tests were run, after
+the test-period data existed; they constrain specification search but are not an external registration. Factbase
+has no ingestion timestamp, so the Truth Social visibility lag is assumed (10 minutes, 60 in a robustness run); a
+forward logger to measure it started only in December 2026. The company-metric data come from archived snapshots of
+a public dashboard whose terms we could not retrieve in full, so we report aggregates only. Finally, the settlement
+audit relies on the IEM archive of the CLI, which may itself reflect corrections issued after Kalshi settled.
+
+%=====================================================================================================================
+\section{Conclusion}\label{sec:conclusion}
+
+When the settlement number is public, accumulating and well defined, Kalshi and Polymarket prices track it closely.
+Public forecasts are fully in the price, and the market is a better forecaster than any public model we built.
+Discrete public signals are anticipated, quotes inside the spread are picked off whether or not they lean on a
+public model, and an anomaly found in one sample of cities is not confirmed in another, though that test is too
+small to rule it out. The one exception that survives our multiple-testing adjustment is tentative: a post-count
+nowcast that earned money in one young market for a few months. Near-certain film-score contracts never lost in our
+sample, but once strikes on the same film are treated as one observation they cannot be distinguished from fair
+pricing, and a company-metric model that seemed to beat the market lost money once it was calibrated only on data
+available at the time. What remains is in the rules: the definition of the day, the trading window, the sensor
+behind the number, the version of the report, the deadline, the restatement and the exchange's discretion. These
+create small, capital-intensive returns and rare but material risks. For researchers, settlement-rule audits belong
+alongside price-efficiency tests whenever contracts settle on public data. For exchanges and regulators, the most
+useful disclosure is not a better forecast but a precise statement of what number, from which source, at what time,
+will decide the contract.
+
+\bibliography{references}
+
+%=====================================================================================================================
+\appendix
+\section{Data sources and endpoints}\label{app:data}
+
+No raw data are redistributed. The replication code downloads or reads the following sources.
+\begin{itemize}
+\item \textbf{Kalshi}: public trade API (\url{https://api.elections.kalshi.com/trade-api/v2}), endpoints
+\texttt{/series}, \texttt{/events}, \texttt{/markets} (rules, strikes, \texttt{expected\_expiration\_time},
+\texttt{expiration\_value}, result) and \texttt{/series/\{series\}/markets/\{ticker\}/candlesticks} (hourly and
+one-minute bid, ask and trade candles), unauthenticated, rate-limited to two requests per second.
+\item \textbf{Polymarket}: Gamma API for market metadata and the public trade history for prices; the post tracker
+named in the market rules for post histories with import timestamps.
+\item \textbf{Temperature}: NWS Daily Climate Reports (CLI) and ASOS/METAR observations as archived by the Iowa
+Environmental Mesonet (\url{https://mesonet.agron.iastate.edu}); NBM text bulletins from the same archive; The
+Weather Company's public Kalshi settlement page and per-station history (\url{https://weather.com/kalshi}).
+\item \textbf{Counts}: Roll Call Factbase (\url{https://rollcall.com/factbase/trump/topic/social/?platform=truth+social})
+for Truth Social posts; the Federal Register API (\url{https://www.federalregister.gov/developers/documentation/api/v1})
+for executive-order signing and publication dates.
+\item \textbf{Gas}: AAA national average regular gasoline price as recorded in the \texttt{expiration\_value} of
+settled Kalshi gas contracts; RBOB gasoline futures daily closes from a public quote endpoint (Yahoo Finance chart
+API).
+\item \textbf{Company metrics}: archived snapshots (Internet Archive) of Carbon Arc's public dashboard; aggregate
+statistics only (Section~\ref{sec:background}); no company-level series is stored in the replication package.
+\item \textbf{Mentions}: Roll Call Factbase transcripts for presidential and press-secretary events; public
+transcripts of earlier earnings calls and speeches for the other events. Market price: Kalshi mid 30 minutes before
+the scheduled start.
+\end{itemize}
+
+\section{Variable definitions}\label{app:vars}
+\begin{description}[style=nextline,leftmargin=1.2em]
+\item[Mid] $(\text{bid}+\text{ask})/2$ of the last hourly (or one-minute) candle ending at or before $t$, two-sided
+quotes only. \emph{Ladder-normalised mid}: mids divided by their sum across the event's brackets when at least 80\%
+of the ladder's mass is quoted.
+\item[Log loss per strike] $-y\log p - (1-y)\log(1-p)$ with $p \in [0.005, 0.995]$; $\Delta$ = model minus market,
+averaged over strikes; interval: 2.5th and 97.5th percentiles of the ratio of event sums over 4,000 event resamples.
+\item[Multi-class log loss] $-\log$ of the (normalised) probability of the bracket that settled, per event.
+\item[Taker return per dollar] $\sum_i \text{P\&L}_i / \sum_i \text{cost}_i$ over all signals, with cost the ask
+(YES) or one minus the bid (NO) and P\&L net of the taker fee per contract, computed as the fee on a 100-contract order ($7\,p(1-p)$ dollars,
+rounded up to the cent) divided by 100.
+\item[Platt slope] $\beta$ in a logistic regression of the outcome on $\text{logit}(p)$.
+\item[Decision times] Station-local standard time for temperature; hours before the window end $H$ for counts; 18:00
+and 22:00 ET on the day before for gas; 12:00 ET daily for executive orders; snapshot times for company metrics.
+\item[Settlement lag] Time of Kalshi's settlement timestamp minus midnight ET at the start of the event day (timeline)
+or of the following day (lag by regime).
+\item[CLI--METAR gap] CLI daily maximum minus the maximum of routine hourly METAR temperatures on the local calendar
+day (high); hourly minimum minus CLI minimum (low).
+\end{description}
+
+\section{Analysis plans and deviations}\label{app:prereg}
+\paragraph{What the plans are.} For the weather, count and structure families, and for the mention pilot, the
+splits, decision times, models, trading rules and verdict rules were written down before the tests were run, in the
+following files of the project repository (commits \texttt{3cddb5e} and \texttt{4ac8c6a}):
+\begin{itemize}[nosep]
+\item \texttt{research\_notes/Deep dive/weather/00\_preregistration.md}
+\item \texttt{research\_notes/Deep dive/nowcast/preregistration.md}
+\item \texttt{research\_notes/Deep dive/structure/00\_preregistration.md}
+\item \texttt{reports/Mentions log.md}
+\end{itemize}
+The files are headed ``pre-registration'', but we call them analysis plans
+because they are not externally time-stamped. They were written on 13 December 2026 by the same research process
+that ran the tests, after an earlier scan of ten contract categories had chosen the families, and after the
+test-period prices and outcomes already existed; they were committed together with the results. They constrain
+the choice of specification but cannot rule out that knowledge of the sample shaped them.
+
+\paragraph{Verdict rules.} The weather plan calls an edge ``promising'' if the test-period return at realistic fills
+is positive with an interval excluding zero \emph{or} the model shows a clear log-loss gain. The count plan requires
+a log-loss gain with an interval excluding zero \emph{and} a positive taker return with an interval excluding zero.
+No weather rule meets either condition; Truth Social weekly meets only the second half of the count rule.
+
+\paragraph{Deviations.} (i) The weather plan's taker decision times are D$-$1 16h and D 07h, 11h, 14h and 17h. An
+earlier draft reported 18--23h, which was not planned; \tabref{tab:primary} now reports all five planned times.
+(ii) The plan's maker rule (H-W4) quotes around the model's fair value. An earlier draft ran only a model-free rule
+inside the spread; \tabref{tab:maker} now reports the planned rule, a model-side variant and the model-free
+benchmark. (iii) The late-longshot rule was added in a dated addendum after an exploratory finding, and the holdout
+could be run only on Austin and Denver because one-minute prices for the other designated cities were not
+available. (iv) The daily Truth Social series started in October 2026, so its split moved to the median close date
+(7 November 2026). (v) Polymarket prices are trade-based because historical five-minute prices were no longer
+available, and the Trump half-spread was set to 1.5\cent{} from live books. (vi) The filter on tracker import delays
+for Polymarket counts was added in an addendum written after the first runs. (vii) The company-metric plan
+calibrated on all other months (cross-fitted); because that uses months settled after the snapshot, the main
+specification now calibrates on earlier snapshots only, and both are labelled exploratory. (viii) For mentions, the
+base-rate model (R1) is the planned primary rule and the rate model (R2) secondary. (ix) The plan's daylight-time test
+(H-W5) asked whether prices at 17h anticipate a low set after midnight; because the ladders have traded through that
+hour since March 2026, we report the close schedule and the 70 low ladders that closed early instead. Settlement forensics and the preliminary-report trade are descriptive or
+exploratory and were not in any plan.
+
+\section{Additional tables}\label{app:tables}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Every temperature event whose settled value differs from the final CLI.} Kalshi daily temperature
+events, January 2025 to 12 December 2026, whose \texttt{expiration\_value} differs from the IEM archive of the final
+NWS climate report. ``Payoff'' marks events in which the archived CLI value lies outside the bracket that paid YES.
+Notes from the TWC per-station history where available.}
+\label{tab:mismatch}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/wx_mismatches.tex}\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Temperature: full-ladder accuracy of the market and the model.} Mean per event of the negative log
+probability each source assigns to the bracket that settled, using every quoted bracket (one-sided quotes at their
+mid, market normalised over the ladder, model renormalised); $\Delta$ = model minus market, 95\% intervals resample
+events. $^{a}$Mean number of brackets per ladder (of six) with a two-sided quote. $^{b}$Share of events in which the
+bracket that settled had a two-sided quote, and so entered the per-bracket score in \tabref{tab:wxmodel}.}
+\label{tab:fullladder}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/wx_full_ladder.tex}\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Temperature: local close time on daylight-time days.} Seven stations (Austin, Chicago, Denver, Los
+Angeles, Miami, New York, Philadelphia), events whose climate day falls in daylight time, January 2025 to October
+2026. Local close is the market \texttt{close\_time} in station-local clock time; the climate day ends at 00:59. The
+first row collects 14 isolated high ladders (seven in each year) that already closed at 00:59 before the change;
+low ladders for these stations were listed only from March 2026.}
+\label{tab:closes}
+\footnotesize
+\input{tables/wx_closes.tex}
+\end{table}
+
+\section{Replication}\label{app:repl}
+\begin{sloppypar}\noindent The folder \texttt{papers/public-settlement/code} contains every script. \texttt{make\_all.py} runs, in order, the
+weather pipeline (\texttt{wx/}: station data, NBM model, intraday nowcast, market comparisons, maker simulation,
+update-lag and preliminary-report event studies, cross-venue basis and late-longshot tests), the count, index and
+company-metric pipeline (\texttt{nc/}), the mention pilot, and the scripts that write the tables and figures
+(\texttt{wx\_forensics.py}, \texttt{wx\_market.py}, \texttt{wx\_micro.py}, \texttt{ts\_analysis.py},
+\texttt{rt\_analysis.py}, \texttt{nowcast\_misc.py}, \texttt{cross\_family.py}, \texttt{primary\_tests.py},
+\texttt{samples.py}). The maker simulation runs three times (model-free, \texttt{--use-model} and \texttt{--fair});
+the company-metric report runs point in time and with \texttt{--xfit}. Each trading test writes event-level P\&L
+sums to \texttt{out/ev\_*.csv}, from which \texttt{primary\_tests.py} computes the wild-cluster and exact tests.
+Intermediate outputs (\texttt{out/}) and raw data are excluded from version control. No step downloads data; the
+download scripts are separate. The file \texttt{NOTES.md} maps
+each table and figure to the script that produces it and records differences from earlier internal reports.\end{sloppypar}
+
+\end{document}

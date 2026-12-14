@@ -1,0 +1,23 @@
+\begin{tabular}{l l l r r r r r}
+\toprule
+Season & Status & Horizon & \multicolumn{1}{c}{Games} & \multicolumn{1}{c}{Log loss} & \multicolumn{1}{c}{Model $-$ Kalshi} & \multicolumn{1}{c}{Model weight $b_m$} & \multicolumn{1}{c}{Gap closed by T$-$30m} \\
+ & & & & \multicolumn{1}{c}{Kalshi} & \multicolumn{1}{c}{(log loss)} & & \\
+\midrule
+\multicolumn{8}{l}{\emph{NBA: model V3 (day-before version at 24 h)}} \\
+2025-26 & validation & 24 h & 1,303 & 0.5856 & +0.0031 [\textminus{}0.0052, +0.0107] & +0.37 [+0.01, +0.74] & 0.19 [0.14, 0.23] \\
+2025-26 & validation & 2 h & 1,311 & 0.5765 & +0.0118 [+0.0034, +0.0197] & \textminus{}0.02 [\textminus{}0.40, +0.37] & 0.06 [0.04, 0.09] \\
+2025-26 & validation & 30 min & 1,311 & 0.5753 & +0.0130 [+0.0050, +0.0205] & \textminus{}0.11 [\textminus{}0.50, +0.30] & -- \\
+2026-27 & pre-specified & 24 h & 341 & 0.5952 & +0.0171 [+0.0026, +0.0305] & \textminus{}0.45 [\textminus{}1.27, +0.38] & 0.22 [0.13, 0.29] \\
+2026-27 & post hoc & 2 h & 341 & 0.5942 & +0.0135 [+0.0002, +0.0256] & \textminus{}0.39 [\textminus{}1.31, +0.60] & 0.00 [\textminus{}0.04, 0.04] \\
+2026-27 & post hoc & 30 min & 341 & 0.5910 & +0.0167 [+0.0025, +0.0300] & \textminus{}0.52 [\textminus{}1.36, +0.28] & -- \\
+\midrule
+\multicolumn{8}{l}{\emph{MLB: model V1 (projected lineups at 24 h and 6 h)}} \\
+2025 & validation & 6 h & 1,858 & 0.6781 & +0.0014 [\textminus{}0.0014, +0.0041] & \textminus{}0.20 [\textminus{}1.12, +0.54] & 0.10 [0.07, 0.13] \\
+2025 & validation & 2 h & 2,164 & 0.6796 & \textminus{}0.0010 [\textminus{}0.0035, +0.0015] & +0.63 [\textminus{}0.15, +1.50] & 0.04 [0.02, 0.06] \\
+2025 & validation & 30 min & 2,163 & 0.6792 & \textminus{}0.0004 [\textminus{}0.0031, +0.0021] & +0.44 [\textminus{}0.32, +1.24] & -- \\
+2026 & pre-specified & 24 h & 2,446 & 0.6810 & \textminus{}0.0000 [\textminus{}0.0025, +0.0025] & +0.53 [\textminus{}0.14, +1.22] & 0.43 [0.39, 0.47] \\
+2026 & pre-specified & 6 h & 2,446 & 0.6796 & +0.0014 [\textminus{}0.0009, +0.0038] & +0.09 [\textminus{}0.74, +0.78] & 0.10 [0.06, 0.13] \\
+2026 & pre-specified & 2 h & 2,447 & 0.6792 & +0.0013 [\textminus{}0.0009, +0.0035] & +0.11 [\textminus{}0.64, +0.91] & 0.01 [0.00, 0.02] \\
+2026 & pre-specified & 30 min & 2,447 & 0.6794 & +0.0011 [\textminus{}0.0011, +0.0034] & +0.17 [\textminus{}0.59, +0.86] & -- \\
+\bottomrule
+\end{tabular}
