@@ -1,0 +1,156 @@
+{
+ "n1w": 400,
+ "ev1w": 261,
+ "px_q": [
+  0.56,
+  0.75,
+  0.9,
+  0.96,
+  0.98
+ ],
+ "spread_med": 0.02150000000000001,
+ "days_med": 7.199427083333333,
+ "days_mean": 10.117217621527777,
+ "n_makerfee": 50,
+ "share_no": 0.6425,
+ "cat_counts": {
+  "Economics": 88,
+  "Science and Technology": 63,
+  "Mentions": 55,
+  "Politics": 50,
+  "Entertainment": 40,
+  "Commodities": 29,
+  "Elections": 23,
+  "Other": 20,
+  "Crypto": 16,
+  "Financials": 9,
+  "Sports futures": 7
+ },
+ "band_counts": {
+  "<15": 1,
+  "15-30": 4,
+  "30-50": 19,
+  "50-70": 63,
+  "70-85": 80,
+  "85-95": 118,
+  "95+": 115
+ },
+ "cat_ret_1w_opt": {
+  "Commodities": {
+   "n": 15.0,
+   "ev": 12.0,
+   "ret": 0.2428,
+   "pnl": 2.93
+  },
+  "Crypto": {
+   "n": 15.0,
+   "ev": 12.0,
+   "ret": 0.0234,
+   "pnl": 0.32
+  },
+  "Economics": {
+   "n": 69.0,
+   "ev": 45.0,
+   "ret": 0.0409,
+   "pnl": 2.3529
+  },
+  "Elections": {
+   "n": 14.0,
+   "ev": 13.0,
+   "ret": 0.0912,
+   "pnl": 1.17
+  },
+  "Entertainment": {
+   "n": 28.0,
+   "ev": 23.0,
+   "ret": 0.1563,
+   "pnl": 3.65
+  },
+  "Financials": {
+   "n": 8.0,
+   "ev": 8.0,
+   "ret": -0.0991,
+   "pnl": -0.66
+  },
+  "Mentions": {
+   "n": 45.0,
+   "ev": 18.0,
+   "ret": 0.1628,
+   "pnl": 5.18
+  },
+  "Other": {
+   "n": 17.0,
+   "ev": 12.0,
+   "ret": -0.0674,
+   "pnl": -0.94
+  },
+  "Politics": {
+   "n": 35.0,
+   "ev": 24.0,
+   "ret": 0.0455,
+   "pnl": 1.35
+  },
+  "Science and Technology": {
+   "n": 48.0,
+   "ev": 34.0,
+   "ret": 0.0546,
+   "pnl": 2.2786
+  },
+  "Sports futures": {
+   "n": 7.0,
+   "ev": 6.0,
+   "ret": 0.2285,
+   "pnl": 1.3002
+  }
+ },
+ "share_pnl_top_cat": {
+  "Mentions": 0.274,
+  "Entertainment": 0.466,
+  "Commodities": 0.621,
+  "Economics": 0.745,
+  "Science and Technology": 0.866,
+  "Politics": 0.937,
+  "Sports futures": 1.006,
+  "Elections": 1.068,
+  "Crypto": 1.085,
+  "Financials": 1.05,
+  "Other": 1.0
+ },
+ "check_fopt_match": 1.0,
+ "check_fpes_match": 1.0,
+ "vpes_q_filled": [
+  10.03,
+  403.0,
+  1988.0,
+  8089.0
+ ],
+ "vopt_q_filled": [
+  156.0,
+  1136.36,
+  4266.81,
+  21638.0
+ ],
+ "vpes_dollar_med_filled": 292.5,
+ "vopt_dollar_med_filled": 858.6,
+ "share_filled_vpes_ge100": 0.6378737541528239,
+ "ret_wt_vpes_cap10": 0.08133757335725485,
+ "ret_wt_vpes_cap100": 0.06922313339025397,
+ "ret_wt_vpes_cap1000": 0.034105410224999126,
+ "ret_unwt_filled": 0.076036989918869,
+ "sample_1w_orders_2026": 185,
+ "sample_open_1w": 1230,
+ "sample_open_1w_events": 618,
+ "univ_wk_markets_med": 314.0,
+ "univ_wk_events_med": 27.5,
+ "univ_wk_markets_iqr": [
+  181.25,
+  428.0
+ ],
+ "univ_wk_events_iqr": [
+  14.75,
+  36.25
+ ],
+ "univ_weeks": 48,
+ "univ_markets_2026": 19424,
+ "univ_events_2026": 1967
+}

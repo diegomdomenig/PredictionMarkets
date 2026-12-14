@@ -1,0 +1,361 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage[final]{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs,tabularx}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf,margin=0pt]{caption}
+\usepackage[authoryear,round]{natbib}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black]{hyperref}
+\hypersetup{pdftitle={A Fading Edge: Trading Kalshi's Truth Social Post-Count Markets with a Public Nowcast, and Why Other Public-Data Strategies Lose},pdfauthor={Diego Domenig}}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{textcomp}
+\usepackage{adjustbox}
+\usepackage{xurl}
+\setlist{itemsep=1pt,topsep=3pt}
+\setstretch{1.0}
+\setlength{\parskip}{0.15em}
+\setlength{\bibsep}{2pt}
+\renewcommand{\bibfont}{\small}
+\bibliographystyle{plainnat}
+\captionsetup[table]{skip=4pt}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.08}
+\newcommand{\cent}{\textcent}
+\newcommand{\figref}[1]{Figure~\ref{#1}}
+\newcommand{\tabref}[1]{Table~\ref{#1}}
+\newcommand{\secref}[1]{Section~\ref{#1}}
+
+\title{A Fading Edge: Trading Kalshi's Truth Social Post-Count Markets with a Public Nowcast, and Why Other
+Public-Data Strategies Lose\thanks{%
+Data collection, analysis and drafting were assisted by AI tools (Anthropic's Claude). The author is responsible
+for all content, including any errors. This is a condensed, results-first version of a longer technical report
+with full methods, robustness checks and a settlement audit, which is in the repository
+(\texttt{papers/public-settlement/paper.pdf}); the code for both is there too. Raw exchange and third-party data are
+not redistributed.}}
+\input{../../author.tex}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+\noindent Kalshi lists weekly ladders on how many Truth Social posts Donald Trump makes, settled on Roll Call's
+Factbase count. A nowcast built only from public data (the running count plus a negative-binomial projection of the
+remaining posts from recent posting rates), traded as a taker whenever its probability beats the quote by at least
+3\cent{} after fees, earned $+20.5\%$ per dollar risked in the June--December 2026 test period (95\% CI $+7.7\%$ to
+$+35.5\%$; 528 one-contract trades in 25 weekly events; wild-cluster $p = 0.005$, Benjamini--Hochberg $q = 0.019$
+across 19 tests). The evidence is thinner than these numbers suggest. The same rule was flat in the February--May
+training period ($+0.4\%$); the return fell from $+38.5\%$ in the first half of the test period to $+8.4\%$ (CI
+includes zero) in the second; the model's log-loss gain over the market is not significant; the analysis plan was
+written after the test data existed; and the whole backtest earned \$55 at one contract per signal. We describe the
+strategy in full and estimate that a live test would need about 19 weeks to confirm an edge of the full-test-period
+size, but more than two years to confirm the late-2026 one. Every other public-data strategy we tested on
+temperature, gas, company-metric, Polymarket post-count and mention markets lost money or was indistinguishable
+from zero after adjustment for multiple testing. Kalshi paid the bracket containing the official climate-report value in all but 7 of 15,844 temperature
+events; the material settlement risks are definitions, revisions and timing.
+
+\medskip\noindent\textbf{Keywords:} prediction markets; nowcasting; market efficiency; trading strategy; settlement
+risk\quad \textbf{JEL codes:} G14, G13, C53
+\end{abstract}
+
+%=====================================================================================================================
+\section{The result in brief}\label{sec:intro}
+
+Kalshi and Polymarket list many contracts that settle on a number that is public or builds up in public while the
+contract trades: a station's daily temperature, a count of posts or executive orders, a gas-price index, a company
+metric. We built the best free public-data model we could for ten such contract families, fixed its parameters on a
+training period, and asked whether trading its disagreements with the market made money out of sample. Almost
+everywhere the answer is no: the market is the better forecaster, and taker and maker rules built on the public model
+lose money (\secref{sec:failed}).
+
+The one exception is Kalshi's weekly Truth Social post-count ladder. A simple nowcast of the remaining posts,
+traded as a taker at six fixed times in the week, returned $+20.5\%$ per dollar in the 2026 test period, and it is the
+only one of 19 trading tests with a positive return that survives a false-discovery adjustment (\tabref{tab:taker},
+\figref{fig:strategy}). We report it as a tentative edge, not a proven one, for five reasons that belong in the
+headline: the sample is 25 weekly events; the training period is flat; the return faded within the test period
+from $+38.5\%$ to $+8.4\%$; the analysis plan that specified the rule was written by the same research process on the
+day of the analysis, after the test data existed; and the dollar amounts are tiny. \secref{sec:strategy} states the
+strategy exactly, \secref{sec:results} the evidence, and \secref{sec:confidence} capacity, risks and what a live test
+would have to show.
+
+\paragraph{Related work.} \citet{burgi2025makers} show across more than 300,000 Kalshi contracts that makers earn more
+than takers and that prices exhibit a favourite--longshot bias, and \citet{akey2026wins} find that Polymarket
+profits are concentrated among liquidity providers; our failed taker and maker rules are consistent with both.
+\citet{le2026decomposing} decomposes prediction-market calibration by domain, \citet{gebele2026certainty} show that
+locked collateral produces a discount on near-certain contracts, and \citet{cabreraordonez2026salience} find a YES
+premium in mention markets that is not exploitable after fees. Our setting is close to the classic tests of market
+efficiency with respect to public information \citep{roll1984orange,gurkaynak2007macroeconomic}; the small residual
+returns we find are what \citet{grossman1980impossibility} would lead one to expect.
+
+%=====================================================================================================================
+\section{The strategy}\label{sec:strategy}
+
+\paragraph{The contract.} Each Kalshi weekly Truth Social event (series \texttt{KXTRUTHSOCIAL}) is a ladder of about
+9.5 mutually exclusive brackets on the number of posts in a Sunday 00:00 to Saturday 23:59 Eastern Time window, each
+bracket paying \$1. The settlement source is Roll Call's Factbase: Truths, ReTruths and Quote Truths count, replies
+count if Factbase captures them, and posts deleted by midnight after the window do not count. A taker buys YES at the
+ask or NO at one minus the bid and pays $0.07\,C\,x(1-x)$ dollars for $C$ contracts at price $x$, rounded up to the
+cent \citep{kalshi2022fees}; the series carries no maker fee. In the test period the median weekly event traded
+265,641 contracts over its life (104,067 to 618,246), up from a median of 111,152 in the training period, and the
+median quoted spread was 1\cent.
+
+\paragraph{Data.} Posts come from Factbase's public JSON endpoint
+(\url{https://rollcall.com/api/factbase/social?person=trump}), which needs no key. Counting non-deleted posts in each
+window reproduces the settled outcome of all 417 weekly strikes (44 events) and all 584 daily strikes in our
+sample, so the model counts exactly what the contract pays on. Quotes are the best bid and ask at the close of the last
+hourly Kalshi candle ending at or before the decision time, and no more than three hours old, from Kalshi's public
+API.
+
+\paragraph{The model.} At decision time $t$ in a window $[s, e)$ the model has four inputs, all public at $t$.
+\begin{enumerate}[leftmargin=1.5em]
+\item The running count $n_t$: posts created in $[s, t)$, each counted from ten minutes after creation, because
+Factbase has no ingestion timestamp.
+\item An hour-of-day profile $\pi_h$, the share of posts made in clock hour $h$ (Eastern Time) over the previous 28 days,
+with one pseudo-post added to each hour. Define the effective number of days in an interval as
+$D(a,b) = \sum_h \pi_h \times (\text{hours of clock-hour } h \text{ in } [a,b))$, so that 24 consecutive hours count
+as one day.
+\item A posting rate that blends the in-window rate with the trailing seven-day rate,
+$\lambda_t = w\, n_t / D(s,t) + (1-w)\, n^{7d}_t/7$, with $w = \tau/(\tau + 48)$ and $\tau$ the hours elapsed in the
+window, so the in-window rate takes over as the week progresses.
+\item A deletion adjustment: in the training period 97.3\% of posts were never deleted, so both the count and the
+projection are scaled by $\kappa = 0.973$.
+\end{enumerate}
+The remaining count $R$ is negative binomial with mean $\mu_t = \kappa\,\lambda_t\, D(t,e)$ and variance $\mu_t +
+\mu_t^2/k$. The dispersion $k$ is fitted by maximum likelihood on the training events, separately for short and long
+horizons ($k = 0.65$ for 24 hours or less to the close, $k = 3.10$ beyond). The model price of a bracket $[\ell, u]$
+is $\Pr(\ell \le \operatorname{round}(\kappa n_t) + R \le u)$, renormalised over the ladder.
+
+\paragraph{When and what to trade.} There are six decision times per week, $H = 96, 72, 48, 24, 12$ and 6 hours before
+the window closes: Wednesday, Thursday, Friday and Saturday at 00:00 ET, and Saturday at 12:00 and 18:00 ET. At each,
+for every bracket with a two-sided quote:
+\begin{itemize}[leftmargin=1.5em]
+\item buy YES at the ask if $p - \text{ask} - f(\text{ask}) \ge 3\text{\cent}$;
+\item buy NO at $1-\text{bid}$ if $(1-p) - (1-\text{bid}) - f(1-\text{bid}) \ge 3\text{\cent}$;
+\end{itemize}
+where $p$ is the model price and $f(x)$ the per-contract taker fee, computed on a 100-contract order and divided by
+100. Every signal buys one contract and is held to settlement; the same bracket can be bought again at a later
+decision time. In the test period this produced 21 signals in a typical week. Of the 528 trades, 310 bought NO at an
+average price of 75\cent{} (fading brackets the market priced too high) and 218 bought YES at an average of 17\cent{}
+(cheap brackets the model liked). The threshold, decision times and model form were fixed in the analysis plan; the
+training period runs to weeks ending before 1 June 2026 (16 events), and the test period to the week ending
+12 December 2026 (28 events, 25 of them with at least one signal).
+
+%=====================================================================================================================
+\section{How much it earned}\label{sec:results}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Truth Social taker strategy: returns by rule variant.} Return per dollar risked, pooled across trades
+($\sum \text{P\&L} / \sum \text{cost}$), after the Kalshi taker fee; one contract per signal, held to settlement;
+95\% intervals resample weekly (or daily) events. Training: weeks ending before 1 June 2026; test: June to
+12 December 2026. The planned rule uses a 3\cent{} edge; the 5\cent{} and 8\cent{} rows, the one-sided rows and the
+first-signal row were not planned. The visibility-lag row assumes each post is seen 60 rather than 10 minutes after
+creation. The daily ladders started in October 2026 and split at 7 November 2026.}
+\label{tab:taker}
+\small
+\begin{adjustbox}{max width=\textwidth}\input{../tables/ts_taker.tex}\end{adjustbox}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_strategy.pdf}
+\caption{\textbf{The Truth Social weekly strategy, training versus test.} (A) Cumulative P\&L in dollars of the planned
+rule at one contract per signal, after fees, by week; each period starts from zero. The dotted line splits the 25 test
+events into halves (12 and 13 events); the labels give each half's return per dollar. (B) Return per dollar by
+decision time, with 95\% event-bootstrap intervals. Source: Kalshi public API (prices, outcomes), Roll Call Factbase
+(posts).}
+\label{fig:strategy}
+\end{figure}
+
+\paragraph{Headline.} In the test period the planned rule made 528 trades in 25 weekly events and returned $+20.5\%$
+per dollar risked (95\% CI $+7.7\%$ to $+35.5\%$), or $+10.5$\cent{} per contract; 17 of the 25 weeks were profitable
+(\tabref{tab:taker}). A studentized wild-cluster sign-flip test on the weekly P\&L gives $p = 0.005$; across the 19
+trading tests in the long paper the Benjamini--Hochberg $q$-value is 0.019 \citep{cameron2008bootstrap,
+benjamini1995controlling}.
+
+\paragraph{Robustness.} The result is not one event: dropping any single week leaves $+18.3\%$ to $+23.3\%$, and
+dropping the three best weeks (39\% of the P\&L) leaves $+13.8\%$. Charging the fee as a genuine one-contract
+order, which rounds it up to at least 1\cent, leaves $+19.4\%$. Assuming posts become visible 60 rather than 10
+minutes after creation leaves $+21.4\%$, so the edge does not come from seeing posts faster than other traders.
+Keeping only the first signal in each bracket gives $+14.5\%$, the NO side alone $+12.4\%$ and the YES side alone
+$+70.3\%$ (wide interval: $+22.0\%$ to $+124.8\%$). Raising the edge threshold to 5\cent{} or 8\cent{} gives
+$+26.0\%$ and $+32.3\%$, but those thresholds were not planned. If every contract is filled 1, 2 or 3\cent{} worse
+than the quoted touch, the return falls to $+18.2\%$, $+16.0\%$ and $+13.8\%$, with intervals that still exclude zero.
+
+\paragraph{Where the money comes from.} By decision time the test return rises from $+12.4\%$ at 96 hours to
+$+32.9\%$ at 6 hours (\figref{fig:strategy}B), when the running count already pins down most of the outcome; the
+intervals overlap, so this is a tendency, not a finding. By price, contracts bought for 15\cent{} or less
+(141 trades) returned $+184\%$ per dollar and supplied 27\% of the P\&L; 15--50\cent{} contracts (86) $+73\%$ and 35\%;
+50--85\cent{} contracts (205) $+12.6\%$ and 33\%; contracts above 85\cent{} (96) $+2.7\%$ and 4\%. About a quarter of
+the profit therefore comes from long shots, most of the rest from mid-priced contracts, and almost none from
+near-certain ones.
+
+\paragraph{What does not support it.} In the training period the same rule returned $+0.4\%$ (CI $-15.5\%$ to
+$+17.8\%$), and every variant was within a few points of zero. As a forecaster, the model's multi-class log loss on
+the weekly ladders is lower than the market's at every horizon in the test period, by 0.05 to 0.26 nats per event,
+but every interval includes zero, and in the training period the differences mostly have the opposite sign. The
+analysis plan required both a log-loss gain and a positive taker return with intervals excluding zero; the first
+condition fails. Most worrying, the return was $+38.5\%$ in the first half of the test period (weeks ending
+7 June to 6 September; CI $+17.6\%$ to $+59.9\%$) and $+8.4\%$ in the second (13 September to 13 December; CI
+$-4.9\%$ to $+24.4\%$); four of the last five weeks lost money (\figref{fig:strategy}A). The daily Truth Social ladders,
+listed from October 2026, return $+8.0\%$ (CI $-4.4\%$ to $+19.5\%$; 37 events), and the older, deeper Polymarket
+ladder on the same person's posts, which settles on a different counter, gives $+4.3\%$ (CI $-8.1\%$ to $+16.9\%$).
+
+%=====================================================================================================================
+\section{How confident, how big, and what could go wrong}\label{sec:confidence}
+
+\paragraph{Confidence.} The data are consistent with a modest edge in a young market that decayed as the market
+grew (weekly volume more than doubled from the training to the test period), and also with luck in a short sample.
+The family was chosen because an earlier scan of ten contract categories rated it promising, which makes a positive
+result less surprising. We would not size this as a known edge.
+
+\paragraph{Size.} At one contract per signal the strategy risked \$10.82 a week on average and earned \$2.22 a week;
+over the whole test period it made \$55.41 on \$270.56 of contracts bought. Hourly candles record no order-book depth,
+so we cannot say how many contracts were available at the quoted prices. Traded volume gives a rough scale: in the
+hour before a signal the signalled bracket traded a median of 78 contracts (none in 28\% of cases), and a median
+of 487 in the six hours after. By arithmetic only, 100 contracts per signal would mean about 2,100 contracts and
+\$1,100 at risk a week, under 1\% of a typical week's volume. At the full test-period return that would earn about
+\$220 a week; at the second-half return about \$90. Whether 100-lots could be filled near the touch is unknown, and the
+median hourly volume suggests that orders of that size would often have to rest or walk the book. Capital is tied up
+from midweek until settlement on Sunday.
+
+\paragraph{Sizing and risks.} All positions in a week are bets on one number, so size per week, not per trade: the
+worst test week lost 31\% of the capital it risked. The YES side behaves like a portfolio of long shots. The main
+risks are:
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Decay.} The edge shrank through the test period; other traders can build the same model from the same
+free data.
+\item \emph{Timing of the data.} Factbase has no ingestion timestamp. The result survives a 60-minute lag, but we
+cannot test backfills over hours or days. A forward logger that records when each post first appears started on
+13 December 2026 and has too little data to estimate the lag yet.
+\item \emph{Settlement source.} Deleted posts drop out of the count, and replies count only if Factbase captures them.
+Our count reproduced every settled strike in the sample, but a change in Factbase's coverage or in the rules would
+change what the contract pays.
+\item \emph{Execution.} Backtest prices are hourly candle closes; real fills, queue position and partial fills are
+not modelled.
+\item \emph{Regime change.} The dispersion and deletion rate were fitted on 16 training weeks; a change in posting
+habits (travel, campaigns, a platform switch) can make the projection wrong in a way the training data cannot show.
+\end{itemize}
+
+\paragraph{What a live test must show.} The decisive test is forward: run the exact rule with a small allocation on
+the weekly and daily ladders, log Factbase's first-seen time for every post and the order book at each decision time,
+and record actual fills. Using the test-period dispersion of weekly P\&L, rejecting a zero return at the one-sided
+5\% level with 80\% power needs about 19 weekly events if the true return is $+20.5\%$, about 79 if it is $+10\%$, and
+about 112 if it is the second-half $+8.4\%$. A live test of about half a year can therefore confirm or reject an
+edge as large as the full test period's, but not one as small as late 2026's. No weekly event has settled since our
+data cutoff (the next settles on 20 December 2026), so this is the key next test.
+
+%=====================================================================================================================
+\section{What did not work}\label{sec:failed}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Other trading tests, test period.} Estimates with 95\% event-bootstrap intervals; $p$: two-sided
+wild-cluster sign-flip test on event P\&L ($^{e}$exact binomial test, for rules buying near-certain or long-shot
+contracts); $q$: Benjamini--Hochberg across all 19 tests, including the Truth Social rows. Units: percent per dollar
+risked unless marked \cent{} (cents per contract or per filled order). $^{\dagger}$15 or fewer events. Executive-order
+and company-metric rules, gas, the preliminary-report trade and Rotten Tomatoes are exploratory; the others were
+specified in the analysis plans. From Table~11 of the long paper.}
+\label{tab:failed}
+\footnotesize
+\begin{tabular}{@{}lrrrcrr@{}}
+\toprule
+Test & Events & Trades & Estimate & 95\% CI & $p$ & $q$ \\
+\midrule
+Weather: model taker, day before 16h & 366 & 1,164 & $-$10.8 & [$-$17.6, $-$4.0] & 0.002 & 0.011 \\
+Weather: model taker, event day 07h & 366 & 1,042 & $-$10.2 & [$-$17.2, $-$3.2] & 0.005 & 0.019 \\
+Weather: quotes around model fair value (\cent/order) & 302 & 5,817 & $-$1.4 & [$-$2.2, $-$0.5] & 0.001 & 0.009 \\
+Weather: buy preliminary-report bracket, +2 min (\cent) & 21 & 21 & +3.3 & [$-$5.5, +12.8] & 0.970$^{e}$ & 0.970 \\
+Weather: Kalshi toward Polymarket-implied price (\cent) & 110 & 520 & +0.1 & [$-$2.5, +2.6] & 0.939 & 0.970 \\
+AAA gas price, day before 18:00 & 61 & 328 & $-$32.5 & [$-$57.6, $-$4.6] & 0.018 & 0.057 \\
+Company metrics, point-in-time calibration & 52 & 754 & $-$24.9 & [$-$38.2, $-$12.0] & 0.001 & 0.009 \\
+Musk posts, Polymarket & 46 & 732 & $-$5.6 & [$-$11.6, +0.7] & 0.092 & 0.163 \\
+Trump posts, Polymarket & 50 & 305 & +4.3 & [$-$8.1, +16.9] & 0.517 & 0.700 \\
+Mention words, base rate$^{\dagger}$ & 10 & 240 & $-$1.0 & [$-$20.8, +17.8] & 0.920 & 0.970 \\
+Rotten Tomatoes favourites 90--97\cent{} (\cent) & 32 & 49 & +3.9 & [$-$3.3, +3.9] & 0.553$^{e}$ & 0.700 \\
+Executive orders, in week & 32 & 104 & $-$5.8 & [$-$30.9, +17.1] & 0.643 & 0.764 \\
+Executive orders, after week end$^{\dagger}$ & 10 & 29 & +4.4 & [+0.4, +6.2] & 0.084 & 0.163 \\
+\midrule
+\emph{Truth Social weekly, Kalshi} & 25 & 528 & +20.5 & [+7.7, +35.5] & 0.005 & 0.019 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{../figures/fig_forest.pdf}
+\caption{\textbf{Public-data models versus market prices, out of sample.} Mean binary log loss per strike-time
+observation of the public model minus that of the market (positive: market more accurate), with 95\% intervals
+resampling events; the right-hand labels give events, observations and the skill score $1 - \bar\ell_{\text{model}}
+/ \bar\ell_{\text{market}}$. $\Delta$ depends on ladder granularity and is not comparable across families. Company
+metrics: point-in-time calibration, aggregate only. EO: executive orders. Source: Kalshi and Polymarket public APIs.}
+\label{fig:forest}
+\end{figure}
+
+
+\tabref{tab:failed} lists the other trading tests and \figref{fig:forest} the out-of-sample forecast comparison. In
+every family the market price was at least as accurate as our public model, and no other rule survives the
+multiple-testing adjustment with a positive sign. In brief:
+
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Temperature ladders.} A bias-corrected National Blend of Models forecast is fully in the price: the
+market beats it by 0.10 nats per bracket the day before, and trading the model's disagreements loses about 10\% per
+dollar. On the event day the market beats our METAR nowcast by more as observations accumulate. Quoting around the
+model's fair value is adversely selected and loses 1.4\cent{} per filled order, more than a model-free quote inside
+the spread ($-1.1$\cent). The National Weather Service's preliminary climate report arrives after the price has moved:
+its implied bracket trades at a median of 99.5\cent{} when the report is issued.
+\item \emph{Gas prices.} The AAA ladder's implied median is within 0.11\cent{} per gallon of the next print by
+22:00 ET the night before, far better than a model using the last print and gasoline futures. Traders evidently see
+station-level prices that our public inputs lack.
+\item \emph{Company metrics.} A month-to-date model of Carbon Arc's company metrics looked profitable ($+14.9\%$)
+only when calibrated on months that settled later. Calibrated on data available at the time, it loses 24.9\%.
+\item \emph{Polymarket post counts.} The Musk and Trump ladders are older and deeper; the market is as good as or
+better than the same nowcast, and neither taker rule is significant.
+\item \emph{Mention words.} The market sorts words better than their base rate in past transcripts (10 events, a
+pilot); the rule returns $-1.0\%$.
+\item \emph{Rotten Tomatoes.} Favourites priced 90--97\cent{} one to three days before settlement never lost in 90
+strikes across both periods ($+3.7$\cent{} per contract), but the 90 strikes come from 59 films that settle together. Clustered by film,
+no losses is not unusual at break-even pricing ($p = 0.11$), and the price bucket was chosen from a grid.
+\item \emph{Executive orders, after the week ends (anecdotal).} The weekly count is known from White House postings
+days before the Federal Register prints it and the contract settles. Buying the known outcome when the market leaves
+at least 3\cent{} returns $+4.4\%$ (CI $+0.4\%$ to $+6.2\%$), but on only 29 trades in 10 events ($q = 0.16$). It is
+pay for locking capital, not a scalable edge \citep{gebele2026certainty}.
+\end{itemize}
+
+
+
+\paragraph{Settlement risk, for practitioners.} Exchange error is not the main risk. For every Kalshi daily
+temperature event from January 2025 to 12 December 2026 we checked whether the bracket that paid contains the value
+in the archived final climate report: it does in all but 7 of 15,844 events (0.04\%), and the switch of the named
+source to The Weather Company in August 2026 did not raise that rate. The material risks are elsewhere. Definitions:
+the climate-report daily high exceeds the maximum of the routine hourly observations by 1\textdegree F or more on
+51--69\% of days, and Polymarket's temperature markets resolve on the hourly record, so the same city-day is two
+different contracts on the two venues. Revisions: the final high differs from the afternoon preliminary report on
+about 7\% of days, and the final low is below the preliminary low on 18\%, so treating the preliminary low as settled
+is a rule error. Timing: until the 17 March 2026 events, daylight-time low ladders stopped trading at midnight while
+the climate day ran to 00:59, and on 18 of those 70 station-days the low was set after trading had stopped; from the
+18 March 2026 events every ladder trades to the end of the climate day. Settlement comes a median of 32 hours after the
+event day begins, and in a few delayed cases the exchange settled days later on a value other than the one the data
+vendor had finalized. Kalshi's filed rule is that only the first official non-preliminary report counts
+\citep{kalshi2026temperature}; in practice it is the first official report as the exchange determines it.
+
+%=====================================================================================================================
+\section{Conclusion}
+
+Public information is, almost everywhere we looked, already in the price of Kalshi and Polymarket contracts that
+settle on public data. The one strategy that made money out of sample, a running-count nowcast of Trump's weekly
+Truth Social posts traded as a taker, earned $+20.5\%$ per dollar over 25 weeks of 2026, but it was flat in training,
+fading by year-end and tiny in dollars. It is worth a small, carefully logged live test of about half a year; it is
+not yet worth capital.
+
+\bibliography{../references}
+
+\end{document}
